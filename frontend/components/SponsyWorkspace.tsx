@@ -10,6 +10,7 @@ import BrandCompare, {
 import AgentTraceGate, {
   type AgentRunResponse,
 } from "@/components/AgentTraceGate";
+import ProposalInbox, { type InboxItem } from "@/components/ProposalInbox";
 
 type StepId = "audiens" | "merek" | "agen" | "dokumen";
 
@@ -19,8 +20,6 @@ interface WorkspaceStep {
   label: string;
   shortDesc: string;
   ready: boolean;
-  ownerHint?: string;
-  integrationNote?: string;
 }
 
 const WORKSPACE_STEPS: readonly WorkspaceStep[] = [
@@ -50,10 +49,7 @@ const WORKSPACE_STEPS: readonly WorkspaceStep[] = [
     code: "04",
     label: "Proposal & Inbox",
     shortDesc: "Generator PDF, inbox sponsor & kupon",
-    ready: false,
-    ownerHint: "UI: Kamu · Backend: Anggota 4 · 04_documents_and_inbox.sql",
-    integrationNote:
-      "Slot komponen ProposalInbox.tsx untuk endpoint /api/inbox, /api/inbox/{id}/respond, dan /api/coupons/redeem.",
+    ready: true,
   },
 ];
 
@@ -73,6 +69,7 @@ export default function SponsyWorkspace() {
   const [activeMatch, setActiveMatch] = useState<BrandMatchResponse | null>(
     null,
   );
+  const [activeInbox, setActiveInbox] = useState<InboxItem[] | null>(null);
   const [resetCounter, setResetCounter] = useState(0);
 
   const handleEventReady = useCallback((data: AudienceSummaryResponse) => {
@@ -80,6 +77,7 @@ export default function SponsyWorkspace() {
     setActiveRun((prev) => {
       if (prev && prev.event_id !== data.event.id) {
         setActiveMatch(null);
+        setActiveInbox(null);
         return null;
       }
       return prev;
@@ -88,26 +86,31 @@ export default function SponsyWorkspace() {
 
   const handleRunReady = useCallback((data: AgentRunResponse) => {
     setActiveRun(data);
-    setActiveMatch((prev) =>
-      prev && prev.run_id !== data.run_id ? null : prev,
-    );
+    setActiveMatch((prev) => {
+      if (prev && prev.run_id !== data.run_id) {
+        setActiveInbox(null);
+        return null;
+      }
+      return prev;
+    });
   }, []);
 
   const handleMatchReady = useCallback((data: BrandMatchResponse) => {
     setActiveMatch(data);
   }, []);
 
+  const handleInboxReady = useCallback((items: InboxItem[]) => {
+    setActiveInbox(items);
+  }, []);
+
   function handleResetEvent() {
     setActiveSummary(null);
     setActiveRun(null);
     setActiveMatch(null);
+    setActiveInbox(null);
     setResetCounter((prev) => prev + 1);
     setActiveStep("audiens");
   }
-
-  const currentStep =
-    WORKSPACE_STEPS.find((step) => step.id === activeStep) ??
-    WORKSPACE_STEPS[0];
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
@@ -240,84 +243,15 @@ export default function SponsyWorkspace() {
             onRunReady={handleRunReady}
           />
         ) : (
-          <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 sm:p-8">
-            <div className="max-w-2xl">
-              <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800">
-                {currentStep.ownerHint ?? "Slot integrasi"}
-              </span>
-              <h2 className="mt-3 text-lg font-semibold tracking-tight text-slate-900">
-                {currentStep.label}
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                {currentStep.integrationNote}
-              </p>
-
-              {/* Ringkasan konteks yang akan diteruskan ke modul ini */}
-              <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Konteks Acara &amp; Run yang Tersedia
-                </p>
-                {activeSummary ? (
-                  <dl className="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-                    <div>
-                      <dt className="text-xs text-slate-500">Event ID</dt>
-                      <dd className="break-all font-mono text-xs text-slate-800">
-                        {activeSummary.event.id}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-slate-500">Run ID</dt>
-                      <dd className="break-all font-mono text-xs text-slate-800">
-                        {activeRun?.run_id ?? "Belum dijalankan"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-slate-500">
-                        Kota &amp; Kapasitas
-                      </dt>
-                      <dd className="font-medium text-slate-800">
-                        {activeSummary.event.city} ·{" "}
-                        {activeSummary.audience_summary.total_attendees.toLocaleString(
-                          "id-ID",
-                        )}{" "}
-                        profil
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-slate-500">Target Kategori</dt>
-                      <dd className="font-medium text-slate-800">
-                        {activeSummary.event.target_categories.join(", ") || "-"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-slate-500">Target Dana</dt>
-                      <dd className="font-medium tabular-nums text-slate-800">
-                        {formatRupiah(activeSummary.event.target_fund)}
-                      </dd>
-                    </div>
-                  </dl>
-                ) : (
-                  <p className="mt-1.5 text-sm text-slate-600">
-                    Belum ada acara tersimpan di backend. Simpan misi acara di
-                    langkah <strong>01 Audiens &amp; Valuasi</strong> terlebih
-                    dahulu agar{" "}
-                    <code className="rounded bg-slate-200 px-1 py-0.5 font-mono text-xs">
-                      event_id
-                    </code>{" "}
-                    otomatis diteruskan ke modul ini.
-                  </p>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setActiveStep("audiens")}
-                className="mt-5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-700"
-              >
-                Kembali ke 01 Audiens &amp; Valuasi
-              </button>
-            </div>
-          </section>
+          <ProposalInbox
+            key={`inbox-${resetCounter}`}
+            eventId={activeSummary?.event.id ?? null}
+            runId={activeRun?.run_id ?? null}
+            eventTitle={activeSummary?.event.title ?? null}
+            targetFund={activeSummary?.event.target_fund ?? null}
+            initialItems={activeInbox}
+            onInboxReady={handleInboxReady}
+          />
         )}
       </main>
 
