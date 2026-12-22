@@ -1,0 +1,35 @@
+-- =====================================================================
+-- 01_audiences.sql | Pemilik: Anggota 1 (Modul Audiens & Valuasi)
+-- Urutan eksekusi: PERTAMA (mandiri, tidak bergantung file lain)
+-- =====================================================================
+--
+-- ATURAN SERAGAM TIM (WAJIB):
+-- 1. Aktifkan ekstensi UUID di baris paling atas (CREATE EXTENSION pgcrypto).
+-- 2. Primary key semua tabel wajib: UUID PRIMARY KEY DEFAULT gen_random_uuid()
+-- 3. Jangan ubah nama tabel utama agar Foreign Key dari file 03 & 04 tetap nyambung.
+-- 4. Seluruh data pembeli tiket wajib anonim/sintetis (tanpa nama/email/no HP asli).
+--
+-- TABEL YANG HARUS KAMU RANCANG:
+--
+-- 1. events
+--    Menyimpan misi/parameter acara dari input user.
+--    Pertimbangkan kolom: id, title, event_type, city, venue_name, venue_lat,
+--    venue_lng, capacity, target_fund, target_categories (JSONB), event_date,
+--    is_demo, created_at.
+--    Constraint yang perlu dipikirkan: capacity & target_fund harus > 0.
+--
+-- 2. audiences
+--    Menyimpan 1.500 profil audiens sintetis per acara.
+--    Relasi (FK): event_id -> events(id) ON DELETE CASCADE
+--    Pertimbangkan kolom: id, event_id, attendee_code, age, city, occupation,
+--    spending_tier ('low'/'mid'/'high'), ticket_tier, interests (JSONB), created_at.
+--    Constraint & index: batas rentang usia yang masuk akal, index di event_id.
+--
+-- 3. pricing_rules
+--    Menyimpan acuan tarif CPM/CPA per kategori industri untuk Tool 2.
+--    Pertimbangkan kolom: id, category (UNIQUE), base_cpm, base_cpa,
+--    min_floor_ratio (mis. 0.90), max_cap_ratio (mis. 1.15),
+--    exclusivity_multiplier (mis. 1.25), updated_at.
+--
+-- TODO Anggota 1: Tulis query DDL (CREATE TABLE & CREATE INDEX) di bawah baris ini.
+-- =====================================================================

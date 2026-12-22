@@ -1,0 +1,48 @@
+-- =====================================================================
+-- 03_agent_and_assets.sql | Pemilik: Anggota 3 (Modul Agen AI, Aktivasi & HITL)
+-- Urutan eksekusi: KETIGA (WAJIB jalankan 01_audiences.sql & 02_brands.sql dulu)
+-- =====================================================================
+--
+-- ATURAN SERAGAM TIM (WAJIB):
+-- 1. Primary key semua tabel wajib: UUID PRIMARY KEY DEFAULT gen_random_uuid()
+-- 2. Pastikan tipe Foreign Key cocok (UUID) dengan events(id) & brands(id).
+-- 3. Jangan ubah nama tabel utama agar file 04_documents_and_inbox.sql tetap nyambung.
+--
+-- TABEL YANG HARUS KAMU RANCANG:
+--
+-- 1. venue_assets
+--    Inventaris aset sponsor milik acara (booth, ad-lib, banner e-ticket, slot kupon).
+--    Relasi (FK): event_id -> events(id) ON DELETE CASCADE
+--    Pertimbangkan kolom: id, event_id, asset_code, asset_name, asset_type,
+--    total_quota, available_quota, base_price, description, created_at.
+--    Constraint: kuota tidak boleh negatif (available <= total).
+--
+-- 2. agent_runs
+--    State utama setiap sesi kerja agen & gerbang Human-in-the-Loop.
+--    Relasi (FK): event_id -> events(id) ON DELETE CASCADE
+--    Pertimbangkan kolom: id, event_id, user_prompt, status, audience_summary (JSONB),
+--    valuation_result (JSONB), candidate_brands (JSONB), conflict_groups (JSONB),
+--    replan_count, approved_brand_ids (JSONB), approval_notes, approved_at,
+--    error_message, created_at, updated_at.
+--    Constraint status (CHECK): wajib memuat 'PENDING', 'RUNNING', 'REPLANNING',
+--    'AWAITING_HUMAN_AUTHORIZATION', 'APPROVED_DISPATCHING', 'COMPLETED', 'FAILED'.
+--
+-- 3. agent_logs
+--    Riwayat tiap langkah untuk panel Live Agent Reasoning Trace (polling UI).
+--    Relasi (FK): run_id -> agent_runs(id) ON DELETE CASCADE
+--    Pertimbangkan kolom: id, run_id, step_order, phase ('reasoning'/'tool_call'/
+--    'replan'/'checkpoint'/'dispatch'), tool_name, thought_summary,
+--    input_payload (JSONB), output_payload (JSONB), status, created_at.
+--    Index: (run_id, step_order) agar pembacaan urut cepat.
+--
+-- 4. activation_bundles
+--    Hasil Tool 4: paket aktivasi, alokasi aset, & estimasi ROI per merek kandidat.
+--    Relasi (FK):
+--      - run_id   -> agent_runs(id) ON DELETE CASCADE
+--      - brand_id -> brands(id) ON DELETE CASCADE
+--    Pertimbangkan kolom: id, run_id, brand_id, tier_name, package_price,
+--    discount_offer, estimated_claims, projected_roi_notes,
+--    allocated_assets (JSONB), is_selected, created_at.
+--
+-- TODO Anggota 3: Tulis query DDL (CREATE TABLE & CREATE INDEX) di bawah baris ini.
+-- =====================================================================
