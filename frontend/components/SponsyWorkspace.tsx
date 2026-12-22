@@ -4,6 +4,9 @@ import { useCallback, useState } from "react";
 import AudienceCard, {
   type AudienceSummaryResponse,
 } from "@/components/AudienceCard";
+import BrandCompare, {
+  type BrandMatchResponse,
+} from "@/components/BrandCompare";
 import AgentTraceGate, {
   type AgentRunResponse,
 } from "@/components/AgentTraceGate";
@@ -33,10 +36,7 @@ const WORKSPACE_STEPS: readonly WorkspaceStep[] = [
     code: "02",
     label: "Merek & Lokasi",
     shortDesc: "Direktori sponsor & perbandingan fit_score",
-    ready: false,
-    ownerHint: "UI: Kamu · Backend: Anggota 2 (Vannisa) · 02_brands.sql",
-    integrationNote:
-      "Slot komponen BrandCompare.tsx untuk endpoint /api/brands/match/{run_id}. Menerima konteks acara & audiens dari Modul 01 serta run_id dari Modul 03.",
+    ready: true,
   },
   {
     id: "agen",
@@ -70,22 +70,37 @@ export default function SponsyWorkspace() {
   const [activeSummary, setActiveSummary] =
     useState<AudienceSummaryResponse | null>(null);
   const [activeRun, setActiveRun] = useState<AgentRunResponse | null>(null);
+  const [activeMatch, setActiveMatch] = useState<BrandMatchResponse | null>(
+    null,
+  );
   const [resetCounter, setResetCounter] = useState(0);
 
   const handleEventReady = useCallback((data: AudienceSummaryResponse) => {
     setActiveSummary(data);
-    setActiveRun((prev) =>
-      prev && prev.event_id !== data.event.id ? null : prev,
-    );
+    setActiveRun((prev) => {
+      if (prev && prev.event_id !== data.event.id) {
+        setActiveMatch(null);
+        return null;
+      }
+      return prev;
+    });
   }, []);
 
   const handleRunReady = useCallback((data: AgentRunResponse) => {
     setActiveRun(data);
+    setActiveMatch((prev) =>
+      prev && prev.run_id !== data.run_id ? null : prev,
+    );
+  }, []);
+
+  const handleMatchReady = useCallback((data: BrandMatchResponse) => {
+    setActiveMatch(data);
   }, []);
 
   function handleResetEvent() {
     setActiveSummary(null);
     setActiveRun(null);
+    setActiveMatch(null);
     setResetCounter((prev) => prev + 1);
     setActiveStep("audiens");
   }
@@ -204,6 +219,16 @@ export default function SponsyWorkspace() {
             key={`audience-${resetCounter}`}
             initialData={activeSummary}
             onEventReady={handleEventReady}
+          />
+        ) : activeStep === "merek" ? (
+          <BrandCompare
+            key={`brand-${resetCounter}`}
+            runId={activeRun?.run_id ?? null}
+            eventCity={activeSummary?.event.city ?? null}
+            eventCategories={activeSummary?.event.target_categories ?? []}
+            targetFund={activeSummary?.event.target_fund ?? null}
+            initialData={activeMatch}
+            onMatchReady={handleMatchReady}
           />
         ) : activeStep === "agen" ? (
           <AgentTraceGate
