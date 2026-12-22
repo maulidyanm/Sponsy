@@ -1,0 +1,1501 @@
+attendee_code,age,city,occupation,spending_tier,ticket_tier,interests,is_synthetic
+AUD-0001,32,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;kuliner,True
+AUD-0002,24,Semarang,Desainer Grafis,mid,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0003,35,Kendal,Akademisi,mid,Presale 1,musik_indie;kopi;skincare;fotografi,True
+AUD-0004,23,Demak,Pekerja Muda,mid,Presale 1,musik_indie;streetwear;kuliner,True
+AUD-0005,25,Demak,Content Creator,high,VIP,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0006,23,Semarang,Mahasiswa Akhir,high,VIP,musik_indie;kopi,True
+AUD-0007,23,Semarang,Content Creator,mid,Early Bird,musik_indie;kuliner,True
+AUD-0008,33,Semarang,Wirausaha,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0009,24,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;skincare;tekno_digital,True
+AUD-0010,19,Semarang,Mahasiswa,low,Presale 1,musik_indie,True
+AUD-0011,31,Ungaran,Desainer Kreatif,mid,Presale 1,musik_indie;kopi,True
+AUD-0012,18,Ungaran,Freelancer Muda,low,Reguler,musik_indie;kopi;kuliner;fotografi,True
+AUD-0013,23,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi,True
+AUD-0014,25,Semarang,Barista,mid,Presale 1,musik_indie;kopi;fotografi,True
+AUD-0015,21,Ungaran,Desainer Grafis,high,VIP,musik_indie;kopi;skincare;fotografi,True
+AUD-0016,25,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-0017,17,Semarang,Mahasiswa,mid,Reguler,kuliner;skincare,True
+AUD-0018,22,Semarang,Mahasiswa Akhir,low,Presale 1,musik_indie,True
+AUD-0019,18,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kopi;streetwear;skincare,True
+AUD-0020,24,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kuliner;skincare;fotografi,True
+AUD-0021,35,Semarang,Karyawan Swasta,high,Reguler,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-0022,29,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-0023,24,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;fotografi;tekno_digital,True
+AUD-0024,22,Semarang,Content Creator,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0025,21,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0026,18,Ungaran,Freelancer Muda,low,Early Bird,musik_indie;kopi;streetwear;kuliner;tekno_digital,True
+AUD-0027,24,Semarang,Fresh Graduate,low,Early Bird,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0028,22,Semarang,Desainer Grafis,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0029,22,Semarang,Pekerja Muda,high,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0030,23,Ungaran,Fresh Graduate,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0031,24,Semarang,Desainer Grafis,high,Reguler,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-0032,24,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear;fotografi;tekno_digital,True
+AUD-0033,21,Semarang,Fresh Graduate,low,Presale 1,musik_indie,True
+AUD-0034,24,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;fotografi,True
+AUD-0035,24,Semarang,Fresh Graduate,low,Early Bird,musik_indie,True
+AUD-0036,25,Semarang,Pekerja Muda,mid,Early Bird,kuliner,True
+AUD-0037,23,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;streetwear,True
+AUD-0038,19,Semarang,Mahasiswa,mid,Reguler,musik_indie,True
+AUD-0039,19,Kudus,Pelajar SMA/SMK,mid,Reguler,kopi;streetwear;skincare,True
+AUD-0040,25,Semarang,Content Creator,high,Presale 1,kopi;streetwear,True
+AUD-0041,20,Kendal,Freelancer Muda,low,Early Bird,musik_indie;kuliner;skincare,True
+AUD-0042,20,Semarang,Freelancer Muda,high,Reguler,musik_indie;kuliner,True
+AUD-0043,21,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kuliner;fotografi,True
+AUD-0044,18,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0045,28,Semarang,Wirausaha,mid,VIP,musik_indie;kuliner,True
+AUD-0046,21,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0047,21,Semarang,Mahasiswa Akhir,low,Early Bird,musik_indie;kopi;streetwear;skincare,True
+AUD-0048,17,Solo,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0049,20,Semarang,Freelancer Muda,low,Presale 1,musik_indie;skincare;fotografi,True
+AUD-0050,23,Salatiga,Barista,mid,Reguler,musik_indie;kopi;streetwear;skincare,True
+AUD-0051,23,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0052,20,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0053,34,Semarang,Akademisi,low,Presale 1,streetwear;kuliner,True
+AUD-0054,20,Semarang,Freelancer Muda,low,Presale 1,musik_indie;kopi;streetwear;fotografi,True
+AUD-0055,28,Semarang,Karyawan Swasta,mid,Presale 1,musik_indie;kuliner,True
+AUD-0056,21,Solo,Content Creator,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0057,22,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;tekno_digital,True
+AUD-0058,26,Semarang,Desainer Kreatif,mid,Reguler,musik_indie;kopi;kuliner;fotografi,True
+AUD-0059,31,Semarang,Akademisi,high,Reguler,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-0060,21,Semarang,Content Creator,mid,Early Bird,musik_indie;streetwear;tekno_digital,True
+AUD-0061,20,Salatiga,Freelancer Muda,high,Reguler,musik_indie;streetwear,True
+AUD-0062,20,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;skincare,True
+AUD-0063,18,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0064,24,Salatiga,Mahasiswa Akhir,mid,Early Bird,musik_indie;kuliner,True
+AUD-0065,23,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-0066,24,Semarang,Content Creator,high,VIP,musik_indie;kopi;streetwear;skincare,True
+AUD-0067,29,Semarang,Manajer Proyek,mid,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0068,22,Semarang,Barista,mid,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0069,22,Semarang,Pekerja Muda,mid,Early Bird,musik_indie;kopi;kuliner;fotografi,True
+AUD-0070,25,Salatiga,Fresh Graduate,mid,Reguler,musik_indie;kopi;fotografi,True
+AUD-0071,29,Demak,Karyawan Swasta,high,Reguler,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0072,30,Semarang,Wirausaha,mid,Reguler,musik_indie;streetwear;kuliner;skincare,True
+AUD-0073,22,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kuliner;skincare;fotografi,True
+AUD-0074,17,Salatiga,Mahasiswa,low,Early Bird,musik_indie;kopi;skincare,True
+AUD-0075,19,Demak,Pelajar SMA/SMK,mid,VIP,musik_indie;kopi;streetwear,True
+AUD-0076,20,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie,True
+AUD-0077,19,Kendal,Freelancer Muda,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0078,17,Semarang,Freelancer Muda,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-0079,25,Ungaran,Fresh Graduate,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-0080,21,Semarang,Pekerja Muda,high,Reguler,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-0081,30,Semarang,Wirausaha,high,Reguler,musik_indie;kopi,True
+AUD-0082,19,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0083,23,Semarang,Barista,mid,Presale 1,musik_indie;streetwear;fotografi,True
+AUD-0084,18,Semarang,Pelajar SMA/SMK,mid,Presale 1,kuliner;skincare,True
+AUD-0085,25,Semarang,Content Creator,mid,Presale 1,musik_indie;kuliner;tekno_digital,True
+AUD-0086,23,Semarang,Content Creator,mid,Reguler,musik_indie,True
+AUD-0087,25,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;kuliner;skincare;fotografi;tekno_digital,True
+AUD-0088,24,Semarang,Barista,low,Presale 1,kopi,True
+AUD-0089,34,Salatiga,Desainer Kreatif,mid,Reguler,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-0090,24,Ungaran,Pekerja Muda,low,Presale 1,musik_indie;fotografi,True
+AUD-0091,20,Ungaran,Pelajar SMA/SMK,mid,Presale 1,musik_indie;kuliner;fotografi,True
+AUD-0092,30,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie,True
+AUD-0093,25,Semarang,Desainer Grafis,low,Early Bird,musik_indie;kuliner,True
+AUD-0094,21,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;streetwear;skincare;fotografi;tekno_digital,True
+AUD-0095,17,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0096,21,Semarang,Pekerja Muda,mid,Reguler,musik_indie;streetwear;kuliner,True
+AUD-0097,22,Semarang,Barista,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0098,25,Semarang,Barista,low,Presale 1,musik_indie;kuliner;skincare,True
+AUD-0099,25,Semarang,Barista,high,VIP,musik_indie;kopi;kuliner;skincare,True
+AUD-0100,24,Semarang,Barista,mid,Early Bird,musik_indie;kopi;kuliner;fotografi;tekno_digital,True
+AUD-0101,23,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;skincare;fotografi,True
+AUD-0102,20,Semarang,Mahasiswa,low,Early Bird,musik_indie;kuliner,True
+AUD-0103,23,Ungaran,Content Creator,high,VIP,musik_indie;skincare;fotografi,True
+AUD-0104,23,Semarang,Barista,mid,Presale 1,musik_indie;skincare,True
+AUD-0105,25,Semarang,Fresh Graduate,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-0106,31,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie;kopi;tekno_digital,True
+AUD-0107,25,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-0108,30,Semarang,Akademisi,mid,Reguler,musik_indie,True
+AUD-0109,18,Semarang,Pelajar SMA/SMK,mid,VIP,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-0110,22,Semarang,Mahasiswa Akhir,low,Reguler,musik_indie;kopi;kuliner,True
+AUD-0111,30,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kopi;skincare;fotografi,True
+AUD-0112,22,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0113,24,Semarang,Mahasiswa Akhir,mid,Early Bird,kopi;streetwear;skincare;fotografi,True
+AUD-0114,19,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0115,22,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;streetwear;tekno_digital,True
+AUD-0116,25,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-0117,24,Semarang,Pekerja Muda,mid,Early Bird,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-0118,25,Demak,Barista,mid,Early Bird,musik_indie;kopi;skincare,True
+AUD-0119,24,Semarang,Desainer Grafis,high,Reguler,kopi;streetwear;skincare;fotografi,True
+AUD-0120,18,Semarang,Mahasiswa,low,Presale 1,musik_indie;kuliner,True
+AUD-0121,19,Semarang,Mahasiswa,low,Early Bird,kopi;streetwear;kuliner,True
+AUD-0122,22,Semarang,Barista,low,Presale 1,musik_indie;kopi;streetwear;fotografi;tekno_digital,True
+AUD-0123,17,Semarang,Mahasiswa,mid,Presale 1,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0124,22,Semarang,Pekerja Muda,mid,Presale 1,kopi;streetwear;kuliner,True
+AUD-0125,22,Semarang,Barista,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0126,24,Kendal,Mahasiswa Akhir,mid,Early Bird,musik_indie;kopi;kuliner;fotografi;tekno_digital,True
+AUD-0127,24,Salatiga,Content Creator,mid,Presale 1,musik_indie;fotografi,True
+AUD-0128,19,Semarang,Pelajar SMA/SMK,low,Presale 1,kopi;skincare;fotografi,True
+AUD-0129,31,Semarang,Karyawan Swasta,high,VIP,musik_indie;kuliner;tekno_digital,True
+AUD-0130,24,Semarang,Barista,mid,Presale 1,musik_indie;kopi,True
+AUD-0131,29,Semarang,Desainer Kreatif,high,Reguler,musik_indie;streetwear;kuliner;skincare,True
+AUD-0132,18,Semarang,Freelancer Muda,mid,Early Bird,musik_indie;kopi;streetwear;skincare,True
+AUD-0133,25,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0134,30,Ungaran,Manajer Proyek,mid,Reguler,tekno_digital,True
+AUD-0135,29,Salatiga,Desainer Kreatif,mid,Reguler,kuliner;skincare,True
+AUD-0136,25,Kudus,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-0137,20,Salatiga,Mahasiswa,mid,Presale 1,musik_indie;kopi,True
+AUD-0138,20,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0139,25,Ungaran,Desainer Grafis,low,Presale 1,musik_indie;skincare,True
+AUD-0140,31,Semarang,Wirausaha,mid,Early Bird,musik_indie;kuliner;tekno_digital,True
+AUD-0141,23,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0142,22,Semarang,Barista,mid,Reguler,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0143,34,Semarang,Wirausaha,mid,Presale 1,musik_indie;kuliner;fotografi,True
+AUD-0144,22,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0145,20,Semarang,Pelajar SMA/SMK,low,Reguler,streetwear,True
+AUD-0146,24,Semarang,Pekerja Muda,high,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0147,23,Semarang,Mahasiswa Akhir,high,VIP,musik_indie;kopi;streetwear;kuliner,True
+AUD-0148,19,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kopi,True
+AUD-0149,24,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;kuliner;skincare,True
+AUD-0150,22,Semarang,Barista,low,Early Bird,musik_indie;streetwear;kuliner;fotografi,True
+AUD-0151,23,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0152,17,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0153,27,Semarang,Wirausaha,mid,Presale 1,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-0154,19,Semarang,Mahasiswa,mid,Reguler,musik_indie,True
+AUD-0155,19,Semarang,Pelajar SMA/SMK,low,Reguler,musik_indie;kuliner;skincare;tekno_digital,True
+AUD-0156,19,Semarang,Mahasiswa,mid,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0157,33,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;kopi;kuliner;skincare,True
+AUD-0158,22,Semarang,Content Creator,high,Reguler,musik_indie;streetwear,True
+AUD-0159,25,Semarang,Mahasiswa Akhir,mid,Early Bird,kuliner,True
+AUD-0160,25,Semarang,Desainer Grafis,high,Reguler,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-0161,19,Semarang,Mahasiswa,mid,Early Bird,musik_indie;streetwear,True
+AUD-0162,23,Kudus,Fresh Graduate,high,Reguler,musik_indie;kopi;skincare,True
+AUD-0163,30,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0164,19,Semarang,Freelancer Muda,high,VIP,musik_indie,True
+AUD-0165,35,Ungaran,Karyawan Swasta,mid,Presale 1,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-0166,23,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0167,27,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie;tekno_digital,True
+AUD-0168,24,Semarang,Fresh Graduate,low,Early Bird,musik_indie;streetwear;kuliner,True
+AUD-0169,21,Semarang,Content Creator,mid,Presale 1,musik_indie;skincare,True
+AUD-0170,24,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-0171,17,Semarang,Mahasiswa,mid,Presale 1,kopi;kuliner,True
+AUD-0172,23,Kudus,Pekerja Muda,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0173,17,Semarang,Pelajar SMA/SMK,mid,Presale 1,musik_indie,True
+AUD-0174,24,Semarang,Barista,high,VIP,musik_indie;kopi;streetwear,True
+AUD-0175,28,Semarang,Karyawan Swasta,mid,Reguler,musik_indie,True
+AUD-0176,26,Demak,Akademisi,high,VIP,musik_indie;kopi;kuliner,True
+AUD-0177,19,Semarang,Freelancer Muda,mid,Reguler,musik_indie;streetwear,True
+AUD-0178,21,Kendal,Mahasiswa Akhir,mid,Presale 1,musik_indie;skincare,True
+AUD-0179,24,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;streetwear;kuliner,True
+AUD-0180,21,Semarang,Pekerja Muda,mid,VIP,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0181,22,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0182,22,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi,True
+AUD-0183,23,Semarang,Barista,high,Presale 1,musik_indie;kopi;fotografi,True
+AUD-0184,25,Semarang,Content Creator,mid,Early Bird,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0185,22,Semarang,Fresh Graduate,low,Presale 1,streetwear;skincare;tekno_digital,True
+AUD-0186,35,Salatiga,Manajer Proyek,mid,Presale 1,musik_indie;kuliner;fotografi,True
+AUD-0187,22,Semarang,Fresh Graduate,high,VIP,kopi;kuliner;tekno_digital,True
+AUD-0188,27,Semarang,Karyawan Swasta,mid,Presale 1,musik_indie;kopi;skincare;tekno_digital,True
+AUD-0189,22,Kendal,Fresh Graduate,low,Early Bird,streetwear,True
+AUD-0190,30,Salatiga,Wirausaha,high,Presale 1,kuliner;fotografi;tekno_digital,True
+AUD-0191,23,Semarang,Fresh Graduate,high,Reguler,musik_indie;kopi;skincare,True
+AUD-0192,21,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0193,19,Semarang,Freelancer Muda,mid,Reguler,musik_indie;streetwear;kuliner;skincare,True
+AUD-0194,21,Salatiga,Content Creator,mid,Reguler,musik_indie,True
+AUD-0195,25,Semarang,Fresh Graduate,high,Reguler,kuliner,True
+AUD-0196,17,Ungaran,Freelancer Muda,mid,VIP,kopi;kuliner;fotografi,True
+AUD-0197,18,Salatiga,Pelajar SMA/SMK,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0198,25,Semarang,Barista,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0199,22,Semarang,Mahasiswa Akhir,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0200,20,Demak,Mahasiswa,mid,Early Bird,musik_indie;kopi;streetwear;skincare,True
+AUD-0201,18,Salatiga,Freelancer Muda,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0202,24,Ungaran,Content Creator,mid,Reguler,musik_indie;kopi;streetwear;skincare,True
+AUD-0203,25,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;streetwear;fotografi,True
+AUD-0204,21,Semarang,Content Creator,low,Presale 1,musik_indie;kuliner,True
+AUD-0205,17,Semarang,Mahasiswa,low,Early Bird,musik_indie;kuliner,True
+AUD-0206,34,Semarang,Wirausaha,mid,Reguler,musik_indie;kopi,True
+AUD-0207,26,Semarang,Akademisi,high,Presale 1,kopi;kuliner;skincare,True
+AUD-0208,18,Demak,Pelajar SMA/SMK,mid,Reguler,musik_indie;kuliner,True
+AUD-0209,21,Semarang,Desainer Grafis,low,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0210,22,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-0211,23,Semarang,Desainer Grafis,high,VIP,musik_indie;streetwear;kuliner,True
+AUD-0212,24,Semarang,Mahasiswa Akhir,high,VIP,musik_indie;kopi;streetwear;skincare,True
+AUD-0213,31,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0214,22,Kendal,Content Creator,mid,Reguler,musik_indie;kopi;fotografi;tekno_digital,True
+AUD-0215,25,Semarang,Desainer Grafis,mid,VIP,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-0216,20,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;kopi;kuliner;fotografi,True
+AUD-0217,21,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0218,20,Semarang,Pelajar SMA/SMK,high,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0219,23,Semarang,Fresh Graduate,mid,Presale 1,kopi;kuliner;fotografi,True
+AUD-0220,25,Kudus,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare;tekno_digital,True
+AUD-0221,21,Semarang,Barista,mid,Early Bird,musik_indie;kopi,True
+AUD-0222,25,Semarang,Mahasiswa Akhir,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0223,17,Semarang,Freelancer Muda,low,Presale 1,musik_indie,True
+AUD-0224,26,Semarang,Wirausaha,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0225,23,Semarang,Mahasiswa Akhir,low,Early Bird,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-0226,22,Semarang,Content Creator,high,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-0227,18,Ungaran,Mahasiswa,mid,Reguler,musik_indie;fotografi,True
+AUD-0228,20,Ungaran,Freelancer Muda,mid,Reguler,musik_indie;kuliner;tekno_digital,True
+AUD-0229,28,Semarang,Karyawan Swasta,mid,Early Bird,musik_indie;streetwear;kuliner,True
+AUD-0230,22,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie,True
+AUD-0231,35,Demak,Akademisi,high,VIP,musik_indie;streetwear;skincare,True
+AUD-0232,22,Semarang,Mahasiswa Akhir,high,VIP,musik_indie;kopi;streetwear,True
+AUD-0233,23,Semarang,Barista,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0234,25,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;streetwear;fotografi,True
+AUD-0235,22,Semarang,Content Creator,mid,Presale 1,musik_indie;fotografi;tekno_digital,True
+AUD-0236,17,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0237,20,Kendal,Pelajar SMA/SMK,mid,Presale 1,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-0238,33,Semarang,Manajer Proyek,mid,Early Bird,musik_indie;skincare,True
+AUD-0239,23,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0240,29,Semarang,Wirausaha,high,VIP,musik_indie;kopi;streetwear;fotografi,True
+AUD-0241,21,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0242,22,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear;kuliner,True
+AUD-0243,22,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;streetwear;kuliner,True
+AUD-0244,22,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0245,22,Semarang,Fresh Graduate,high,VIP,musik_indie,True
+AUD-0246,21,Semarang,Mahasiswa Akhir,high,Reguler,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0247,34,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-0248,21,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0249,17,Salatiga,Mahasiswa,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0250,20,Semarang,Pelajar SMA/SMK,mid,Presale 1,kopi;streetwear,True
+AUD-0251,24,Semarang,Fresh Graduate,mid,Reguler,musik_indie,True
+AUD-0252,22,Semarang,Mahasiswa Akhir,mid,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0253,21,Semarang,Fresh Graduate,mid,Reguler,musik_indie;streetwear;kuliner,True
+AUD-0254,18,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;skincare,True
+AUD-0255,25,Semarang,Pekerja Muda,mid,Early Bird,musik_indie;skincare,True
+AUD-0256,23,Semarang,Pekerja Muda,mid,Reguler,musik_indie;streetwear;skincare,True
+AUD-0257,18,Semarang,Freelancer Muda,mid,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0258,22,Semarang,Pekerja Muda,high,Presale 1,musik_indie;kopi;streetwear;kuliner,True
+AUD-0259,32,Kendal,Wirausaha,mid,Early Bird,musik_indie;streetwear;kuliner;skincare,True
+AUD-0260,21,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0261,29,Solo,Karyawan Swasta,high,VIP,musik_indie,True
+AUD-0262,34,Semarang,Manajer Proyek,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0263,32,Salatiga,Manajer Proyek,high,Presale 1,kopi;skincare;tekno_digital,True
+AUD-0264,22,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kuliner;tekno_digital,True
+AUD-0265,24,Semarang,Mahasiswa Akhir,mid,Early Bird,kopi;kuliner,True
+AUD-0266,20,Semarang,Mahasiswa,mid,Early Bird,musik_indie;kopi,True
+AUD-0267,21,Semarang,Mahasiswa Akhir,high,Reguler,musik_indie;skincare;tekno_digital,True
+AUD-0268,24,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-0269,22,Semarang,Desainer Grafis,mid,VIP,musik_indie;streetwear;skincare,True
+AUD-0270,23,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kuliner,True
+AUD-0271,29,Salatiga,Akademisi,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0272,22,Semarang,Content Creator,mid,Early Bird,musik_indie;streetwear;kuliner,True
+AUD-0273,30,Semarang,Akademisi,mid,Early Bird,musik_indie;skincare,True
+AUD-0274,24,Semarang,Desainer Grafis,low,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0275,21,Demak,Desainer Grafis,mid,Presale 1,kopi;streetwear;fotografi,True
+AUD-0276,29,Semarang,Karyawan Swasta,mid,Presale 1,skincare,True
+AUD-0277,30,Semarang,Wirausaha,mid,Presale 1,musik_indie;skincare,True
+AUD-0278,24,Demak,Barista,high,VIP,musik_indie;kopi;kuliner;skincare,True
+AUD-0279,23,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;streetwear;skincare,True
+AUD-0280,21,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;fotografi,True
+AUD-0281,21,Ungaran,Mahasiswa Akhir,high,Reguler,musik_indie;skincare;tekno_digital,True
+AUD-0282,21,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kuliner,True
+AUD-0283,26,Semarang,Wirausaha,high,VIP,musik_indie;kopi;skincare,True
+AUD-0284,19,Kudus,Mahasiswa,low,Early Bird,musik_indie;kuliner;tekno_digital,True
+AUD-0285,23,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0286,24,Salatiga,Barista,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0287,24,Semarang,Desainer Grafis,low,Early Bird,kopi;streetwear;kuliner;skincare,True
+AUD-0288,17,Semarang,Freelancer Muda,mid,Early Bird,streetwear;skincare,True
+AUD-0289,19,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;streetwear;kuliner,True
+AUD-0290,19,Semarang,Freelancer Muda,mid,Reguler,musik_indie;kopi;streetwear;kuliner;fotografi;tekno_digital,True
+AUD-0291,30,Semarang,Wirausaha,high,VIP,musik_indie;kopi;kuliner;skincare,True
+AUD-0292,25,Semarang,Content Creator,mid,Reguler,musik_indie;streetwear;kuliner,True
+AUD-0293,19,Semarang,Mahasiswa,low,Early Bird,musik_indie;kuliner,True
+AUD-0294,34,Yogyakarta,Wirausaha,high,Presale 1,streetwear;kuliner;skincare;tekno_digital,True
+AUD-0295,25,Semarang,Content Creator,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-0296,33,Semarang,Wirausaha,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0297,24,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-0298,25,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0299,24,Kendal,Barista,mid,Presale 1,musik_indie;kopi,True
+AUD-0300,24,Semarang,Barista,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0301,22,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi,True
+AUD-0302,30,Salatiga,Akademisi,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-0303,18,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0304,22,Semarang,Barista,mid,Presale 1,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0305,25,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;fotografi,True
+AUD-0306,25,Semarang,Fresh Graduate,high,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0307,23,Semarang,Barista,mid,Presale 1,musik_indie;kuliner;fotografi,True
+AUD-0308,19,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie,True
+AUD-0309,21,Semarang,Desainer Grafis,low,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0310,17,Semarang,Freelancer Muda,low,Reguler,streetwear;tekno_digital,True
+AUD-0311,25,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-0312,18,Kendal,Pelajar SMA/SMK,mid,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-0313,24,Semarang,Mahasiswa Akhir,mid,VIP,musik_indie;kopi;kuliner;skincare,True
+AUD-0314,22,Kudus,Content Creator,high,VIP,musik_indie;streetwear;kuliner,True
+AUD-0315,17,Kendal,Freelancer Muda,mid,Reguler,musik_indie;streetwear;kuliner;skincare,True
+AUD-0316,28,Semarang,Wirausaha,mid,Reguler,musik_indie;skincare;fotografi,True
+AUD-0317,24,Semarang,Fresh Graduate,low,Early Bird,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0318,20,Kendal,Mahasiswa,high,Presale 1,musik_indie;streetwear;skincare,True
+AUD-0319,17,Semarang,Freelancer Muda,low,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0320,24,Semarang,Content Creator,high,Presale 1,musik_indie;kopi;skincare;tekno_digital,True
+AUD-0321,23,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0322,19,Semarang,Mahasiswa,low,Presale 1,musik_indie;fotografi,True
+AUD-0323,29,Semarang,Desainer Kreatif,high,Reguler,musik_indie;kopi;streetwear;fotografi;tekno_digital,True
+AUD-0324,25,Semarang,Fresh Graduate,mid,VIP,kopi;streetwear,True
+AUD-0325,35,Kendal,Wirausaha,mid,Reguler,musik_indie;skincare,True
+AUD-0326,18,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0327,28,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0328,21,Semarang,Fresh Graduate,high,Reguler,musik_indie;kopi;streetwear,True
+AUD-0329,24,Semarang,Mahasiswa Akhir,mid,VIP,musik_indie;kopi;kuliner,True
+AUD-0330,23,Demak,Mahasiswa Akhir,mid,Presale 1,musik_indie;streetwear;kuliner;skincare;fotografi,True
+AUD-0331,20,Kendal,Pelajar SMA/SMK,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0332,18,Semarang,Mahasiswa,mid,Reguler,musik_indie;streetwear,True
+AUD-0333,24,Semarang,Content Creator,low,Presale 1,kopi;kuliner,True
+AUD-0334,24,Semarang,Barista,mid,Reguler,streetwear;skincare,True
+AUD-0335,19,Salatiga,Freelancer Muda,low,Early Bird,musik_indie;fotografi,True
+AUD-0336,21,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0337,23,Semarang,Desainer Grafis,low,Early Bird,kopi;kuliner,True
+AUD-0338,30,Semarang,Desainer Kreatif,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0339,22,Semarang,Barista,mid,VIP,kopi,True
+AUD-0340,35,Demak,Desainer Kreatif,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0341,18,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;kopi;fotografi,True
+AUD-0342,24,Kendal,Content Creator,mid,Presale 1,kuliner,True
+AUD-0343,17,Semarang,Freelancer Muda,mid,Early Bird,musik_indie;tekno_digital,True
+AUD-0344,22,Semarang,Mahasiswa Akhir,high,Reguler,streetwear;kuliner;tekno_digital,True
+AUD-0345,20,Semarang,Pelajar SMA/SMK,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0346,23,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie,True
+AUD-0347,27,Semarang,Manajer Proyek,high,VIP,musik_indie;kopi;streetwear,True
+AUD-0348,24,Kendal,Pekerja Muda,mid,Presale 1,musik_indie;kopi;skincare;fotografi,True
+AUD-0349,19,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0350,26,Semarang,Karyawan Swasta,high,Reguler,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0351,24,Demak,Content Creator,mid,Reguler,musik_indie;kopi,True
+AUD-0352,23,Kudus,Fresh Graduate,high,VIP,musik_indie;kopi;streetwear;kuliner,True
+AUD-0353,24,Semarang,Content Creator,high,VIP,musik_indie;kopi;kuliner;skincare,True
+AUD-0354,20,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kuliner;tekno_digital,True
+AUD-0355,26,Demak,Wirausaha,mid,Reguler,musik_indie;kopi;tekno_digital,True
+AUD-0356,23,Semarang,Barista,mid,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0357,21,Semarang,Content Creator,high,Reguler,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0358,33,Semarang,Manajer Proyek,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0359,32,Semarang,Desainer Kreatif,high,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0360,24,Ungaran,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;tekno_digital,True
+AUD-0361,30,Semarang,Manajer Proyek,high,Reguler,musik_indie;kopi;fotografi;tekno_digital,True
+AUD-0362,29,Semarang,Wirausaha,mid,Presale 1,musik_indie;kuliner;fotografi,True
+AUD-0363,23,Ungaran,Desainer Grafis,high,VIP,musik_indie;kopi;streetwear,True
+AUD-0364,22,Semarang,Content Creator,mid,Reguler,musik_indie;kuliner;fotografi,True
+AUD-0365,24,Semarang,Pekerja Muda,low,Presale 1,musik_indie;kopi;fotografi,True
+AUD-0366,18,Semarang,Freelancer Muda,mid,Reguler,musik_indie;streetwear;skincare,True
+AUD-0367,24,Semarang,Barista,high,Presale 1,musik_indie;streetwear;tekno_digital,True
+AUD-0368,24,Semarang,Barista,high,VIP,musik_indie,True
+AUD-0369,24,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0370,24,Semarang,Pekerja Muda,mid,Reguler,musik_indie;streetwear;skincare;tekno_digital,True
+AUD-0371,27,Semarang,Desainer Kreatif,mid,Reguler,kuliner;skincare;tekno_digital,True
+AUD-0372,20,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0373,18,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;streetwear,True
+AUD-0374,22,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0375,17,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0376,22,Semarang,Pekerja Muda,high,Presale 1,kopi;streetwear;tekno_digital,True
+AUD-0377,24,Semarang,Fresh Graduate,mid,Reguler,streetwear,True
+AUD-0378,25,Semarang,Pekerja Muda,mid,Reguler,musik_indie,True
+AUD-0379,23,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0380,21,Semarang,Barista,low,Early Bird,kopi;fotografi,True
+AUD-0381,21,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kuliner;skincare,True
+AUD-0382,17,Semarang,Freelancer Muda,mid,Early Bird,musik_indie;kopi;streetwear;fotografi;tekno_digital,True
+AUD-0383,22,Semarang,Fresh Graduate,low,Reguler,musik_indie;streetwear;kuliner;fotografi,True
+AUD-0384,25,Semarang,Barista,low,Presale 1,kopi;streetwear;kuliner,True
+AUD-0385,22,Semarang,Barista,high,Presale 1,musik_indie;streetwear;skincare,True
+AUD-0386,30,Kendal,Manajer Proyek,mid,Presale 1,musik_indie;kuliner,True
+AUD-0387,25,Semarang,Desainer Grafis,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-0388,27,Semarang,Manajer Proyek,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-0389,22,Ungaran,Fresh Graduate,low,Presale 1,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-0390,31,Demak,Wirausaha,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0391,20,Semarang,Mahasiswa,low,Reguler,musik_indie;kuliner;fotografi,True
+AUD-0392,25,Semarang,Mahasiswa Akhir,mid,Early Bird,kopi;streetwear,True
+AUD-0393,30,Semarang,Desainer Kreatif,mid,Reguler,musik_indie;fotografi,True
+AUD-0394,23,Semarang,Content Creator,high,Reguler,musik_indie;kopi;fotografi,True
+AUD-0395,23,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;skincare;tekno_digital,True
+AUD-0396,26,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;kuliner,True
+AUD-0397,28,Semarang,Manajer Proyek,mid,Reguler,musik_indie;kopi,True
+AUD-0398,34,Ungaran,Desainer Kreatif,mid,Presale 1,kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-0399,23,Semarang,Content Creator,high,VIP,musik_indie;kopi;kuliner,True
+AUD-0400,31,Semarang,Wirausaha,mid,Presale 1,musik_indie;kopi;streetwear;fotografi,True
+AUD-0401,23,Semarang,Barista,high,Reguler,musik_indie;kopi;skincare,True
+AUD-0402,19,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;streetwear,True
+AUD-0403,23,Ungaran,Desainer Grafis,mid,Early Bird,musik_indie;kopi;tekno_digital,True
+AUD-0404,18,Semarang,Mahasiswa,mid,Presale 1,kopi,True
+AUD-0405,25,Semarang,Content Creator,mid,Early Bird,musik_indie,True
+AUD-0406,19,Yogyakarta,Freelancer Muda,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0407,20,Semarang,Pelajar SMA/SMK,mid,Early Bird,musik_indie;kopi;fotografi,True
+AUD-0408,18,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-0409,25,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0410,34,Semarang,Akademisi,mid,Presale 1,musik_indie;kuliner;skincare,True
+AUD-0411,31,Semarang,Akademisi,mid,Early Bird,musik_indie,True
+AUD-0412,18,Yogyakarta,Mahasiswa,low,Early Bird,musik_indie;fotografi,True
+AUD-0413,20,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;streetwear,True
+AUD-0414,25,Semarang,Content Creator,mid,Reguler,musik_indie;kuliner,True
+AUD-0415,32,Semarang,Desainer Kreatif,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0416,34,Semarang,Wirausaha,high,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0417,33,Semarang,Akademisi,mid,Reguler,musik_indie;kopi;kuliner;fotografi;tekno_digital,True
+AUD-0418,23,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;tekno_digital,True
+AUD-0419,17,Ungaran,Pelajar SMA/SMK,mid,Early Bird,kopi,True
+AUD-0420,25,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0421,21,Kudus,Content Creator,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0422,23,Semarang,Content Creator,mid,Early Bird,musik_indie;kopi;fotografi,True
+AUD-0423,17,Semarang,Mahasiswa,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0424,21,Semarang,Mahasiswa Akhir,high,VIP,musik_indie;kopi;streetwear,True
+AUD-0425,18,Semarang,Freelancer Muda,mid,Reguler,kopi;kuliner;tekno_digital,True
+AUD-0426,27,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;streetwear,True
+AUD-0427,20,Ungaran,Pelajar SMA/SMK,low,Early Bird,musik_indie;kuliner,True
+AUD-0428,21,Semarang,Mahasiswa Akhir,high,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0429,25,Semarang,Content Creator,high,VIP,musik_indie;kopi;fotografi,True
+AUD-0430,26,Semarang,Karyawan Swasta,mid,Presale 1,musik_indie;skincare,True
+AUD-0431,21,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;streetwear,True
+AUD-0432,26,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-0433,25,Semarang,Mahasiswa Akhir,mid,Presale 1,kopi;kuliner,True
+AUD-0434,19,Semarang,Mahasiswa,mid,Early Bird,kopi;kuliner;tekno_digital,True
+AUD-0435,30,Semarang,Wirausaha,mid,Presale 1,musik_indie;kopi;kuliner;skincare,True
+AUD-0436,18,Semarang,Mahasiswa,low,Early Bird,kopi;skincare;fotografi,True
+AUD-0437,17,Semarang,Freelancer Muda,low,Presale 1,musik_indie;kuliner;tekno_digital,True
+AUD-0438,28,Semarang,Manajer Proyek,mid,Early Bird,musik_indie;kopi;streetwear;skincare,True
+AUD-0439,19,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;streetwear;kuliner;skincare,True
+AUD-0440,22,Salatiga,Desainer Grafis,mid,VIP,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-0441,18,Demak,Freelancer Muda,low,Reguler,kuliner;fotografi,True
+AUD-0442,21,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;skincare;tekno_digital,True
+AUD-0443,18,Semarang,Mahasiswa,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0444,25,Semarang,Desainer Grafis,mid,Early Bird,musik_indie;kopi;skincare;tekno_digital,True
+AUD-0445,23,Semarang,Fresh Graduate,low,Early Bird,musik_indie;kopi;fotografi,True
+AUD-0446,25,Semarang,Desainer Grafis,high,VIP,musik_indie,True
+AUD-0447,20,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;streetwear;fotografi;tekno_digital,True
+AUD-0448,21,Semarang,Content Creator,low,Early Bird,musik_indie;kopi;kuliner;fotografi,True
+AUD-0449,19,Semarang,Freelancer Muda,mid,Early Bird,musik_indie,True
+AUD-0450,24,Ungaran,Pekerja Muda,mid,Early Bird,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0451,25,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;streetwear;fotografi,True
+AUD-0452,25,Ungaran,Barista,mid,VIP,kopi;streetwear;kuliner,True
+AUD-0453,22,Semarang,Content Creator,mid,Presale 1,musik_indie;skincare,True
+AUD-0454,19,Demak,Mahasiswa,low,Presale 1,musik_indie;kuliner,True
+AUD-0455,24,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0456,31,Semarang,Manajer Proyek,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0457,21,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0458,19,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;streetwear;kuliner,True
+AUD-0459,21,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;streetwear;kuliner;fotografi,True
+AUD-0460,20,Semarang,Mahasiswa,low,Early Bird,musik_indie;streetwear;kuliner;skincare,True
+AUD-0461,21,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-0462,22,Semarang,Barista,mid,VIP,musik_indie;kopi;streetwear;skincare,True
+AUD-0463,21,Solo,Barista,mid,Reguler,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0464,19,Semarang,Freelancer Muda,mid,VIP,musik_indie;kopi;streetwear,True
+AUD-0465,17,Semarang,Freelancer Muda,mid,Early Bird,musik_indie;kopi;kuliner;skincare,True
+AUD-0466,21,Semarang,Pekerja Muda,mid,VIP,musik_indie;streetwear;kuliner,True
+AUD-0467,19,Semarang,Pelajar SMA/SMK,high,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0468,23,Semarang,Content Creator,mid,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0469,22,Semarang,Barista,mid,VIP,streetwear;kuliner,True
+AUD-0470,26,Ungaran,Akademisi,high,Reguler,musik_indie;kuliner,True
+AUD-0471,22,Semarang,Barista,high,VIP,musik_indie;kopi,True
+AUD-0472,17,Salatiga,Freelancer Muda,mid,Early Bird,musik_indie;kopi;streetwear;skincare,True
+AUD-0473,21,Semarang,Pekerja Muda,high,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0474,35,Semarang,Wirausaha,high,Reguler,kopi;skincare;fotografi,True
+AUD-0475,27,Kendal,Manajer Proyek,high,VIP,musik_indie;kopi;streetwear,True
+AUD-0476,21,Semarang,Pekerja Muda,mid,Early Bird,musik_indie;streetwear;skincare;tekno_digital,True
+AUD-0477,23,Semarang,Desainer Grafis,high,Reguler,musik_indie;kopi,True
+AUD-0478,25,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-0479,18,Semarang,Mahasiswa,mid,Presale 1,musik_indie;kuliner,True
+AUD-0480,33,Semarang,Karyawan Swasta,mid,Reguler,skincare,True
+AUD-0481,24,Semarang,Pekerja Muda,high,VIP,musik_indie;kopi;kuliner;fotografi,True
+AUD-0482,33,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kopi;streetwear;skincare;fotografi,True
+AUD-0483,32,Semarang,Karyawan Swasta,mid,Reguler,musik_indie,True
+AUD-0484,32,Salatiga,Karyawan Swasta,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0485,22,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie,True
+AUD-0486,22,Salatiga,Pekerja Muda,mid,Reguler,musik_indie;streetwear,True
+AUD-0487,25,Kudus,Content Creator,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0488,22,Semarang,Desainer Grafis,high,Reguler,kuliner,True
+AUD-0489,23,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0490,31,Demak,Manajer Proyek,mid,Reguler,musik_indie;kuliner;skincare;fotografi,True
+AUD-0491,21,Ungaran,Content Creator,mid,Presale 1,musik_indie;streetwear;skincare;fotografi,True
+AUD-0492,27,Semarang,Wirausaha,mid,VIP,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0493,27,Semarang,Wirausaha,high,VIP,musik_indie;streetwear;skincare,True
+AUD-0494,22,Kendal,Fresh Graduate,high,Reguler,musik_indie;streetwear,True
+AUD-0495,24,Yogyakarta,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0496,34,Semarang,Wirausaha,mid,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0497,25,Ungaran,Desainer Grafis,mid,Reguler,musik_indie;kopi;fotografi,True
+AUD-0498,24,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0499,25,Semarang,Barista,mid,Presale 1,musik_indie;kuliner;fotografi,True
+AUD-0500,31,Semarang,Manajer Proyek,high,Reguler,musik_indie;kopi;skincare,True
+AUD-0501,22,Kendal,Desainer Grafis,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0502,20,Semarang,Freelancer Muda,mid,Reguler,musik_indie;fotografi,True
+AUD-0503,25,Ungaran,Fresh Graduate,mid,Presale 1,kopi;fotografi,True
+AUD-0504,23,Semarang,Fresh Graduate,mid,VIP,musik_indie;streetwear;kuliner;skincare;tekno_digital,True
+AUD-0505,25,Demak,Pekerja Muda,low,Presale 1,musik_indie,True
+AUD-0506,21,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi,True
+AUD-0507,17,Semarang,Freelancer Muda,low,Presale 1,kopi;streetwear;kuliner,True
+AUD-0508,23,Semarang,Desainer Grafis,mid,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0509,19,Semarang,Mahasiswa,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0510,28,Semarang,Desainer Kreatif,high,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0511,25,Semarang,Barista,high,VIP,musik_indie;kuliner;skincare,True
+AUD-0512,23,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;streetwear;fotografi,True
+AUD-0513,19,Semarang,Mahasiswa,mid,Presale 1,musik_indie;streetwear;fotografi,True
+AUD-0514,20,Semarang,Mahasiswa,mid,Reguler,musik_indie;streetwear,True
+AUD-0515,21,Semarang,Desainer Grafis,mid,VIP,musik_indie;kopi;streetwear;kuliner,True
+AUD-0516,23,Semarang,Pekerja Muda,mid,Reguler,kopi,True
+AUD-0517,34,Semarang,Manajer Proyek,high,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0518,23,Solo,Desainer Grafis,mid,Reguler,kuliner;skincare,True
+AUD-0519,32,Ungaran,Manajer Proyek,mid,Presale 1,musik_indie;streetwear;fotografi,True
+AUD-0520,25,Semarang,Fresh Graduate,mid,Reguler,kopi;kuliner;fotografi,True
+AUD-0521,28,Semarang,Karyawan Swasta,mid,Presale 1,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-0522,31,Kudus,Akademisi,mid,Reguler,musik_indie;kuliner,True
+AUD-0523,20,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kuliner;fotografi,True
+AUD-0524,25,Semarang,Desainer Grafis,mid,Early Bird,musik_indie;kopi;fotografi,True
+AUD-0525,25,Semarang,Fresh Graduate,high,Reguler,musik_indie;kopi;fotografi,True
+AUD-0526,22,Semarang,Desainer Grafis,high,VIP,musik_indie;streetwear;kuliner,True
+AUD-0527,23,Semarang,Desainer Grafis,low,Early Bird,musik_indie;kopi;fotografi;tekno_digital,True
+AUD-0528,22,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0529,24,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0530,23,Semarang,Fresh Graduate,mid,Reguler,musik_indie;streetwear;kuliner;skincare,True
+AUD-0531,26,Semarang,Akademisi,mid,Presale 1,musik_indie;kopi;skincare;tekno_digital,True
+AUD-0532,17,Kendal,Mahasiswa,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0533,20,Semarang,Freelancer Muda,mid,Reguler,musik_indie;streetwear,True
+AUD-0534,23,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;skincare,True
+AUD-0535,22,Semarang,Barista,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-0536,23,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-0537,24,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare;tekno_digital,True
+AUD-0538,31,Semarang,Desainer Kreatif,mid,VIP,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-0539,22,Kendal,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0540,21,Semarang,Content Creator,high,VIP,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0541,17,Semarang,Mahasiswa,low,Presale 1,musik_indie;streetwear,True
+AUD-0542,21,Semarang,Content Creator,mid,Reguler,musik_indie,True
+AUD-0543,33,Semarang,Karyawan Swasta,low,Presale 1,musik_indie;kopi;skincare,True
+AUD-0544,18,Semarang,Pelajar SMA/SMK,low,Early Bird,kopi;streetwear;skincare,True
+AUD-0545,23,Semarang,Barista,mid,Presale 1,musik_indie;kopi;streetwear;kuliner,True
+AUD-0546,23,Semarang,Fresh Graduate,high,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0547,23,Ungaran,Barista,mid,Early Bird,kopi;streetwear;kuliner,True
+AUD-0548,23,Semarang,Barista,mid,Presale 1,musik_indie,True
+AUD-0549,23,Semarang,Pekerja Muda,mid,Reguler,musik_indie;skincare;fotografi,True
+AUD-0550,25,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie,True
+AUD-0551,23,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0552,32,Semarang,Karyawan Swasta,high,VIP,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-0553,23,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0554,25,Semarang,Barista,low,Presale 1,musik_indie;kuliner,True
+AUD-0555,24,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;fotografi,True
+AUD-0556,22,Semarang,Desainer Grafis,high,VIP,musik_indie;kuliner;fotografi,True
+AUD-0557,21,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear;skincare;fotografi,True
+AUD-0558,21,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;fotografi,True
+AUD-0559,21,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi,True
+AUD-0560,21,Semarang,Mahasiswa Akhir,low,Early Bird,musik_indie;streetwear;tekno_digital,True
+AUD-0561,17,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-0562,25,Demak,Barista,high,VIP,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0563,33,Semarang,Desainer Kreatif,mid,Reguler,musik_indie;kopi,True
+AUD-0564,25,Ungaran,Pekerja Muda,mid,Presale 1,musik_indie;streetwear;fotografi,True
+AUD-0565,30,Solo,Akademisi,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0566,20,Semarang,Pelajar SMA/SMK,low,Presale 1,streetwear;fotografi,True
+AUD-0567,20,Semarang,Pelajar SMA/SMK,low,Reguler,musik_indie;kuliner,True
+AUD-0568,20,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;kuliner,True
+AUD-0569,17,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0570,22,Semarang,Mahasiswa Akhir,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0571,22,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0572,24,Semarang,Desainer Grafis,mid,Reguler,kopi,True
+AUD-0573,21,Semarang,Pekerja Muda,high,Presale 1,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-0574,20,Semarang,Freelancer Muda,low,Early Bird,musik_indie,True
+AUD-0575,29,Semarang,Manajer Proyek,high,Reguler,musik_indie;kopi;tekno_digital,True
+AUD-0576,21,Semarang,Content Creator,high,VIP,musik_indie;kopi,True
+AUD-0577,25,Kudus,Pekerja Muda,high,Reguler,musik_indie;kuliner,True
+AUD-0578,21,Semarang,Barista,high,VIP,musik_indie;kopi;kuliner;skincare,True
+AUD-0579,34,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0580,22,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;skincare;fotografi,True
+AUD-0581,22,Semarang,Fresh Graduate,high,VIP,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-0582,22,Semarang,Barista,mid,Early Bird,musik_indie;streetwear;kuliner,True
+AUD-0583,19,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear;kuliner;fotografi;tekno_digital,True
+AUD-0584,33,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kopi;fotografi;tekno_digital,True
+AUD-0585,19,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0586,22,Semarang,Content Creator,low,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0587,29,Semarang,Wirausaha,high,Reguler,kopi;kuliner;skincare,True
+AUD-0588,22,Semarang,Pekerja Muda,high,VIP,musik_indie;kopi;skincare,True
+AUD-0589,21,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;kuliner;skincare,True
+AUD-0590,17,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0591,23,Semarang,Pekerja Muda,high,VIP,musik_indie;streetwear;kuliner,True
+AUD-0592,25,Semarang,Pekerja Muda,mid,Reguler,musik_indie;streetwear,True
+AUD-0593,24,Ungaran,Desainer Grafis,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0594,19,Semarang,Freelancer Muda,mid,Reguler,musik_indie,True
+AUD-0595,24,Demak,Fresh Graduate,high,VIP,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-0596,21,Semarang,Content Creator,mid,Early Bird,musik_indie;streetwear,True
+AUD-0597,17,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;tekno_digital,True
+AUD-0598,17,Semarang,Freelancer Muda,mid,Reguler,musik_indie;kopi;fotografi,True
+AUD-0599,25,Semarang,Mahasiswa Akhir,high,Reguler,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-0600,23,Semarang,Pekerja Muda,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0601,24,Salatiga,Pekerja Muda,high,Reguler,kopi;skincare;fotografi,True
+AUD-0602,21,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0603,21,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-0604,17,Semarang,Pelajar SMA/SMK,mid,Presale 1,musik_indie;kuliner,True
+AUD-0605,22,Semarang,Pekerja Muda,mid,Early Bird,musik_indie;kopi,True
+AUD-0606,22,Semarang,Barista,mid,Presale 1,musik_indie;streetwear;kuliner;skincare;tekno_digital,True
+AUD-0607,25,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear;skincare,True
+AUD-0608,31,Semarang,Akademisi,high,VIP,musik_indie;skincare,True
+AUD-0609,25,Semarang,Pekerja Muda,mid,Early Bird,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0610,25,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0611,25,Salatiga,Desainer Grafis,mid,Early Bird,musik_indie;streetwear;kuliner;skincare;tekno_digital,True
+AUD-0612,20,Semarang,Pelajar SMA/SMK,low,Presale 1,fotografi,True
+AUD-0613,22,Semarang,Desainer Grafis,mid,Presale 1,musik_indie,True
+AUD-0614,23,Semarang,Desainer Grafis,high,VIP,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-0615,28,Semarang,Wirausaha,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0616,21,Semarang,Barista,high,VIP,musik_indie;skincare;fotografi,True
+AUD-0617,27,Demak,Wirausaha,mid,Presale 1,musik_indie;streetwear,True
+AUD-0618,23,Semarang,Content Creator,low,Early Bird,musik_indie;kopi;skincare;fotografi,True
+AUD-0619,28,Semarang,Akademisi,high,Presale 1,streetwear;kuliner;skincare,True
+AUD-0620,18,Demak,Pelajar SMA/SMK,low,Reguler,musik_indie;kopi;fotografi,True
+AUD-0621,22,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;streetwear;skincare,True
+AUD-0622,27,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0623,26,Semarang,Wirausaha,high,Reguler,musik_indie;kopi,True
+AUD-0624,20,Salatiga,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare;fotografi;tekno_digital,True
+AUD-0625,17,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0626,17,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare;fotografi;tekno_digital,True
+AUD-0627,20,Semarang,Mahasiswa,high,VIP,musik_indie;streetwear;kuliner;skincare;fotografi,True
+AUD-0628,32,Semarang,Wirausaha,mid,Reguler,musik_indie,True
+AUD-0629,24,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;kuliner,True
+AUD-0630,22,Semarang,Mahasiswa Akhir,high,Presale 1,musik_indie;kopi;skincare;tekno_digital,True
+AUD-0631,22,Semarang,Barista,mid,Presale 1,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0632,20,Kendal,Mahasiswa,low,Early Bird,musik_indie;kopi,True
+AUD-0633,24,Semarang,Barista,mid,Reguler,musik_indie;skincare;fotografi,True
+AUD-0634,23,Semarang,Mahasiswa Akhir,low,Early Bird,musik_indie;kopi;kuliner;fotografi,True
+AUD-0635,22,Semarang,Content Creator,mid,Reguler,musik_indie,True
+AUD-0636,17,Kendal,Pelajar SMA/SMK,high,Presale 1,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-0637,17,Semarang,Freelancer Muda,low,Presale 1,musik_indie;tekno_digital,True
+AUD-0638,34,Semarang,Wirausaha,mid,Early Bird,musik_indie;kuliner;fotografi;tekno_digital,True
+AUD-0639,21,Semarang,Content Creator,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0640,22,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-0641,20,Yogyakarta,Mahasiswa,mid,Presale 1,musik_indie;streetwear;kuliner;skincare,True
+AUD-0642,28,Ungaran,Desainer Kreatif,mid,Presale 1,musik_indie;fotografi,True
+AUD-0643,18,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;skincare;fotografi,True
+AUD-0644,24,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0645,21,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0646,19,Semarang,Mahasiswa,mid,Presale 1,musik_indie;kopi;fotografi,True
+AUD-0647,24,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0648,21,Semarang,Content Creator,mid,Presale 1,musik_indie;streetwear;kuliner;skincare;fotografi,True
+AUD-0649,26,Kendal,Wirausaha,mid,Presale 1,musik_indie;kopi;kuliner;fotografi,True
+AUD-0650,33,Semarang,Desainer Kreatif,high,VIP,musik_indie;kuliner,True
+AUD-0651,18,Salatiga,Pelajar SMA/SMK,high,Reguler,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-0652,30,Semarang,Wirausaha,high,Reguler,musik_indie;skincare,True
+AUD-0653,23,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0654,24,Semarang,Barista,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-0655,17,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0656,19,Semarang,Freelancer Muda,high,VIP,musik_indie;streetwear;skincare,True
+AUD-0657,25,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0658,23,Kendal,Fresh Graduate,low,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0659,21,Semarang,Desainer Grafis,mid,Early Bird,musik_indie;kopi;streetwear;fotografi,True
+AUD-0660,18,Semarang,Pelajar SMA/SMK,mid,Early Bird,musik_indie;streetwear;kuliner;skincare;tekno_digital,True
+AUD-0661,23,Semarang,Fresh Graduate,mid,Reguler,musik_indie;tekno_digital,True
+AUD-0662,25,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-0663,17,Semarang,Mahasiswa,low,Presale 1,musik_indie;kopi;skincare,True
+AUD-0664,21,Semarang,Desainer Grafis,mid,Reguler,musik_indie;streetwear;skincare;fotografi,True
+AUD-0665,25,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0666,24,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;streetwear;kuliner,True
+AUD-0667,22,Semarang,Barista,mid,Early Bird,musik_indie;kuliner;fotografi;tekno_digital,True
+AUD-0668,22,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare;fotografi;tekno_digital,True
+AUD-0669,34,Semarang,Karyawan Swasta,high,Presale 1,musik_indie;skincare,True
+AUD-0670,22,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;skincare;fotografi,True
+AUD-0671,17,Semarang,Mahasiswa,mid,Reguler,musik_indie;streetwear;kuliner;skincare,True
+AUD-0672,31,Salatiga,Desainer Kreatif,mid,Reguler,musik_indie;kopi;fotografi,True
+AUD-0673,25,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;streetwear,True
+AUD-0674,17,Ungaran,Freelancer Muda,low,Presale 1,musik_indie;kopi,True
+AUD-0675,24,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0676,18,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear;kuliner;tekno_digital,True
+AUD-0677,24,Semarang,Desainer Grafis,low,Presale 1,musik_indie;kopi,True
+AUD-0678,21,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0679,22,Semarang,Pekerja Muda,low,Early Bird,musik_indie;kopi;streetwear;fotografi,True
+AUD-0680,23,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0681,20,Semarang,Mahasiswa,mid,Reguler,musik_indie,True
+AUD-0682,24,Semarang,Barista,high,Reguler,musik_indie;kopi,True
+AUD-0683,24,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;streetwear,True
+AUD-0684,25,Semarang,Content Creator,mid,Presale 1,kopi;streetwear;kuliner;fotografi;tekno_digital,True
+AUD-0685,21,Ungaran,Desainer Grafis,low,Presale 1,musik_indie;kopi;streetwear;skincare;fotografi;tekno_digital,True
+AUD-0686,25,Semarang,Content Creator,mid,VIP,musik_indie;kopi;kuliner;skincare,True
+AUD-0687,25,Semarang,Fresh Graduate,high,Reguler,musik_indie;kopi;streetwear;skincare,True
+AUD-0688,18,Semarang,Mahasiswa,low,Presale 1,musik_indie;skincare;fotografi,True
+AUD-0689,17,Semarang,Freelancer Muda,low,Reguler,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-0690,22,Salatiga,Content Creator,mid,VIP,kopi;streetwear;kuliner;skincare,True
+AUD-0691,24,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-0692,19,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0693,20,Semarang,Mahasiswa,mid,Presale 1,musik_indie,True
+AUD-0694,21,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-0695,20,Semarang,Mahasiswa,mid,Presale 1,musik_indie,True
+AUD-0696,20,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;streetwear;kuliner,True
+AUD-0697,34,Semarang,Desainer Kreatif,mid,Reguler,musik_indie;kopi,True
+AUD-0698,21,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0699,22,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kuliner;skincare,True
+AUD-0700,18,Semarang,Freelancer Muda,mid,Early Bird,musik_indie;kopi,True
+AUD-0701,20,Demak,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;kuliner;fotografi,True
+AUD-0702,27,Semarang,Akademisi,high,Presale 1,musik_indie;kopi;kuliner;fotografi,True
+AUD-0703,21,Semarang,Barista,low,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0704,23,Semarang,Mahasiswa Akhir,mid,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-0705,23,Semarang,Content Creator,mid,VIP,kuliner,True
+AUD-0706,32,Semarang,Karyawan Swasta,mid,VIP,musik_indie,True
+AUD-0707,21,Salatiga,Desainer Grafis,high,Reguler,musik_indie,True
+AUD-0708,18,Semarang,Mahasiswa,low,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0709,22,Semarang,Pekerja Muda,high,Reguler,musik_indie;kopi,True
+AUD-0710,32,Semarang,Wirausaha,mid,Early Bird,musik_indie;kopi;streetwear;kuliner;fotografi;tekno_digital,True
+AUD-0711,17,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;fotografi,True
+AUD-0712,23,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-0713,17,Demak,Pelajar SMA/SMK,mid,Presale 1,musik_indie;streetwear;kuliner;skincare;tekno_digital,True
+AUD-0714,21,Ungaran,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0715,30,Semarang,Akademisi,high,Presale 1,kopi;streetwear;kuliner;tekno_digital,True
+AUD-0716,25,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;kopi;kuliner;skincare,True
+AUD-0717,34,Salatiga,Desainer Kreatif,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0718,18,Semarang,Freelancer Muda,mid,Early Bird,musik_indie;kopi;fotografi,True
+AUD-0719,32,Solo,Manajer Proyek,high,Reguler,musik_indie;tekno_digital,True
+AUD-0720,29,Semarang,Akademisi,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-0721,22,Semarang,Barista,mid,Reguler,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-0722,29,Ungaran,Desainer Kreatif,mid,Reguler,kopi;streetwear;kuliner;skincare,True
+AUD-0723,24,Semarang,Pekerja Muda,low,Early Bird,musik_indie;kopi;kuliner;skincare,True
+AUD-0724,23,Semarang,Desainer Grafis,high,VIP,musik_indie;kopi;streetwear;kuliner,True
+AUD-0725,30,Semarang,Karyawan Swasta,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-0726,22,Semarang,Desainer Grafis,high,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0727,19,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0728,30,Semarang,Wirausaha,mid,Presale 1,musik_indie;streetwear;kuliner,True
+AUD-0729,25,Ungaran,Desainer Grafis,mid,Reguler,musik_indie;streetwear;kuliner,True
+AUD-0730,21,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-0731,21,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0732,31,Semarang,Manajer Proyek,high,VIP,musik_indie;streetwear;fotografi,True
+AUD-0733,19,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0734,17,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare;fotografi;tekno_digital,True
+AUD-0735,21,Kendal,Pekerja Muda,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0736,17,Solo,Pelajar SMA/SMK,low,Early Bird,musik_indie;skincare,True
+AUD-0737,28,Kudus,Akademisi,mid,Presale 1,musik_indie,True
+AUD-0738,33,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie;kopi,True
+AUD-0739,20,Salatiga,Freelancer Muda,low,Early Bird,musik_indie;kopi;streetwear;skincare,True
+AUD-0740,20,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;tekno_digital,True
+AUD-0741,24,Ungaran,Content Creator,mid,Presale 1,musik_indie;kuliner;skincare,True
+AUD-0742,30,Demak,Akademisi,high,Presale 1,musik_indie;kopi;skincare;fotografi,True
+AUD-0743,19,Yogyakarta,Mahasiswa,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0744,23,Semarang,Pekerja Muda,high,Reguler,musik_indie;kopi,True
+AUD-0745,22,Solo,Content Creator,low,Early Bird,musik_indie;streetwear;fotografi,True
+AUD-0746,31,Semarang,Manajer Proyek,high,Reguler,musik_indie;tekno_digital,True
+AUD-0747,21,Solo,Content Creator,mid,Presale 1,musik_indie;kuliner;skincare,True
+AUD-0748,18,Demak,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;fotografi,True
+AUD-0749,22,Ungaran,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;kuliner,True
+AUD-0750,19,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-0751,23,Semarang,Pekerja Muda,mid,Reguler,musik_indie,True
+AUD-0752,25,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi,True
+AUD-0753,23,Kudus,Fresh Graduate,mid,Presale 1,kopi;kuliner;tekno_digital,True
+AUD-0754,19,Semarang,Mahasiswa,low,Presale 1,musik_indie;kopi,True
+AUD-0755,29,Semarang,Akademisi,mid,Presale 1,musik_indie,True
+AUD-0756,22,Semarang,Desainer Grafis,high,Reguler,kopi;streetwear;kuliner,True
+AUD-0757,18,Ungaran,Freelancer Muda,low,Early Bird,musik_indie,True
+AUD-0758,23,Semarang,Content Creator,high,VIP,tekno_digital,True
+AUD-0759,34,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;streetwear;kuliner;skincare;fotografi,True
+AUD-0760,25,Semarang,Content Creator,mid,Early Bird,musik_indie;kopi;tekno_digital,True
+AUD-0761,24,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;fotografi;tekno_digital,True
+AUD-0762,25,Demak,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0763,18,Demak,Freelancer Muda,low,Reguler,musik_indie;kopi;skincare,True
+AUD-0764,29,Semarang,Desainer Kreatif,high,VIP,musik_indie;kopi;skincare;fotografi,True
+AUD-0765,21,Semarang,Pekerja Muda,high,Reguler,streetwear;kuliner;skincare;fotografi,True
+AUD-0766,20,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;streetwear;kuliner;skincare;fotografi,True
+AUD-0767,26,Ungaran,Desainer Kreatif,high,VIP,musik_indie;kopi,True
+AUD-0768,19,Semarang,Mahasiswa,mid,Early Bird,musik_indie;kopi;streetwear;kuliner;tekno_digital,True
+AUD-0769,21,Semarang,Pekerja Muda,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0770,22,Semarang,Barista,mid,Reguler,kopi;streetwear,True
+AUD-0771,18,Salatiga,Freelancer Muda,mid,Presale 1,musik_indie;streetwear;skincare,True
+AUD-0772,18,Semarang,Freelancer Muda,high,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0773,22,Semarang,Barista,mid,Presale 1,musik_indie;kopi;streetwear;fotografi,True
+AUD-0774,25,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0775,26,Semarang,Akademisi,mid,VIP,musik_indie;kuliner,True
+AUD-0776,23,Demak,Barista,mid,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0777,24,Semarang,Barista,mid,Presale 1,musik_indie;kuliner;skincare;fotografi;tekno_digital,True
+AUD-0778,24,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi,True
+AUD-0779,29,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie;kuliner,True
+AUD-0780,25,Ungaran,Desainer Grafis,mid,Presale 1,musik_indie;tekno_digital,True
+AUD-0781,20,Yogyakarta,Pelajar SMA/SMK,low,Early Bird,musik_indie;streetwear,True
+AUD-0782,18,Semarang,Mahasiswa,low,Early Bird,kopi;streetwear;kuliner;tekno_digital,True
+AUD-0783,23,Semarang,Barista,low,Early Bird,kopi;kuliner,True
+AUD-0784,29,Semarang,Manajer Proyek,mid,Early Bird,musik_indie;streetwear;fotografi,True
+AUD-0785,18,Kudus,Mahasiswa,low,Presale 1,musik_indie;streetwear,True
+AUD-0786,25,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0787,22,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;kuliner;skincare,True
+AUD-0788,19,Semarang,Freelancer Muda,mid,Early Bird,kuliner;tekno_digital,True
+AUD-0789,21,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kuliner;skincare,True
+AUD-0790,25,Ungaran,Barista,high,Reguler,musik_indie;streetwear;kuliner;skincare,True
+AUD-0791,22,Semarang,Pekerja Muda,low,Reguler,musik_indie;streetwear;kuliner,True
+AUD-0792,21,Semarang,Fresh Graduate,mid,Presale 1,musik_indie,True
+AUD-0793,21,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;streetwear;kuliner;fotografi,True
+AUD-0794,19,Ungaran,Mahasiswa,mid,Reguler,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0795,34,Semarang,Akademisi,mid,Presale 1,kuliner,True
+AUD-0796,32,Semarang,Akademisi,mid,VIP,musik_indie;kopi,True
+AUD-0797,21,Semarang,Fresh Graduate,mid,Reguler,musik_indie;streetwear,True
+AUD-0798,19,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0799,17,Demak,Pelajar SMA/SMK,low,Reguler,musik_indie;kopi;streetwear;skincare;fotografi,True
+AUD-0800,29,Semarang,Akademisi,low,Early Bird,kopi;kuliner,True
+AUD-0801,24,Semarang,Barista,mid,VIP,musik_indie;streetwear;kuliner,True
+AUD-0802,25,Yogyakarta,Mahasiswa Akhir,mid,Reguler,kopi;skincare;tekno_digital,True
+AUD-0803,20,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-0804,23,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi,True
+AUD-0805,17,Salatiga,Mahasiswa,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-0806,32,Semarang,Akademisi,high,VIP,musik_indie;streetwear;skincare,True
+AUD-0807,19,Yogyakarta,Freelancer Muda,low,Early Bird,kopi,True
+AUD-0808,24,Kendal,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0809,22,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0810,21,Semarang,Desainer Grafis,mid,VIP,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-0811,25,Semarang,Desainer Grafis,mid,VIP,musik_indie;kopi;kuliner,True
+AUD-0812,20,Semarang,Mahasiswa,mid,Presale 1,musik_indie;streetwear;kuliner,True
+AUD-0813,22,Ungaran,Content Creator,mid,Reguler,kuliner;tekno_digital,True
+AUD-0814,25,Kudus,Desainer Grafis,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare;tekno_digital,True
+AUD-0815,21,Semarang,Fresh Graduate,mid,Presale 1,streetwear;kuliner;skincare;fotografi,True
+AUD-0816,23,Semarang,Content Creator,high,Reguler,musik_indie;kopi;streetwear;skincare;fotografi;tekno_digital,True
+AUD-0817,24,Kendal,Barista,mid,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0818,20,Semarang,Freelancer Muda,low,Presale 1,musik_indie;kopi;fotografi,True
+AUD-0819,22,Semarang,Barista,mid,Presale 1,kopi;streetwear;kuliner,True
+AUD-0820,18,Semarang,Mahasiswa,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0821,25,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0822,20,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0823,33,Semarang,Desainer Kreatif,high,VIP,musik_indie;skincare,True
+AUD-0824,20,Kendal,Pelajar SMA/SMK,mid,Reguler,musik_indie;skincare,True
+AUD-0825,21,Semarang,Barista,mid,Early Bird,musik_indie;streetwear;kuliner,True
+AUD-0826,22,Semarang,Fresh Graduate,low,Presale 1,musik_indie;streetwear;kuliner,True
+AUD-0827,18,Semarang,Mahasiswa,high,VIP,musik_indie;kopi;streetwear;kuliner,True
+AUD-0828,28,Semarang,Karyawan Swasta,high,VIP,musik_indie;kopi;streetwear;kuliner;skincare;tekno_digital,True
+AUD-0829,22,Semarang,Pekerja Muda,low,Early Bird,musik_indie;kopi;streetwear;fotografi,True
+AUD-0830,24,Semarang,Pekerja Muda,high,Reguler,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0831,21,Semarang,Desainer Grafis,high,VIP,musik_indie;kuliner;tekno_digital,True
+AUD-0832,24,Semarang,Pekerja Muda,low,Early Bird,kopi;kuliner;skincare,True
+AUD-0833,30,Ungaran,Manajer Proyek,mid,Early Bird,musik_indie,True
+AUD-0834,23,Semarang,Barista,mid,Reguler,musik_indie;kopi;streetwear;skincare,True
+AUD-0835,20,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kuliner,True
+AUD-0836,23,Demak,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-0837,31,Ungaran,Desainer Kreatif,high,VIP,musik_indie;kopi;kuliner;fotografi;tekno_digital,True
+AUD-0838,19,Semarang,Freelancer Muda,low,Reguler,musik_indie;streetwear;kuliner,True
+AUD-0839,21,Semarang,Pekerja Muda,low,Reguler,musik_indie;kopi,True
+AUD-0840,22,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0841,28,Salatiga,Desainer Kreatif,high,Reguler,musik_indie;kuliner;tekno_digital,True
+AUD-0842,25,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0843,22,Semarang,Barista,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0844,20,Semarang,Pelajar SMA/SMK,low,Presale 1,kopi;streetwear;kuliner,True
+AUD-0845,23,Semarang,Content Creator,high,Reguler,musik_indie;streetwear;skincare,True
+AUD-0846,18,Semarang,Freelancer Muda,mid,Reguler,musik_indie;kuliner;skincare;tekno_digital,True
+AUD-0847,22,Semarang,Fresh Graduate,mid,Reguler,kopi;kuliner;tekno_digital,True
+AUD-0848,19,Semarang,Freelancer Muda,mid,Reguler,musik_indie;kopi,True
+AUD-0849,24,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;kuliner;tekno_digital,True
+AUD-0850,21,Demak,Pekerja Muda,high,Reguler,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0851,20,Semarang,Mahasiswa,high,VIP,musik_indie;fotografi,True
+AUD-0852,17,Demak,Mahasiswa,mid,Reguler,kuliner;skincare;tekno_digital,True
+AUD-0853,22,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-0854,23,Kudus,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-0855,25,Semarang,Desainer Grafis,low,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0856,23,Semarang,Barista,high,VIP,musik_indie;kopi;streetwear;skincare;fotografi,True
+AUD-0857,21,Semarang,Barista,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0858,24,Semarang,Fresh Graduate,low,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0859,28,Semarang,Akademisi,mid,Reguler,musik_indie;kopi;streetwear;fotografi,True
+AUD-0860,22,Semarang,Pekerja Muda,mid,Reguler,musik_indie;streetwear,True
+AUD-0861,35,Salatiga,Akademisi,high,Reguler,musik_indie;streetwear;skincare;fotografi,True
+AUD-0862,22,Ungaran,Pekerja Muda,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0863,24,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi,True
+AUD-0864,22,Salatiga,Content Creator,mid,Reguler,kopi;streetwear;skincare,True
+AUD-0865,23,Semarang,Content Creator,mid,Presale 1,musik_indie;skincare;fotografi,True
+AUD-0866,25,Semarang,Pekerja Muda,high,Reguler,musik_indie;kopi;streetwear;skincare;fotografi;tekno_digital,True
+AUD-0867,22,Semarang,Mahasiswa Akhir,mid,VIP,musik_indie;kopi;streetwear;kuliner,True
+AUD-0868,34,Semarang,Wirausaha,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0869,31,Semarang,Manajer Proyek,mid,Reguler,musik_indie;kuliner;tekno_digital,True
+AUD-0870,22,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;kuliner;fotografi,True
+AUD-0871,19,Semarang,Freelancer Muda,mid,Reguler,streetwear;kuliner;fotografi,True
+AUD-0872,19,Semarang,Freelancer Muda,low,Presale 1,musik_indie;kopi;kuliner;fotografi,True
+AUD-0873,23,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-0874,19,Demak,Mahasiswa,mid,Early Bird,musik_indie;kopi;kuliner;skincare,True
+AUD-0875,25,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kuliner,True
+AUD-0876,30,Semarang,Desainer Kreatif,high,Reguler,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-0877,24,Semarang,Barista,mid,Presale 1,musik_indie;fotografi;tekno_digital,True
+AUD-0878,22,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-0879,35,Semarang,Manajer Proyek,high,VIP,musik_indie;kuliner;skincare;tekno_digital,True
+AUD-0880,25,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;kuliner;fotografi,True
+AUD-0881,25,Semarang,Barista,high,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0882,35,Semarang,Desainer Kreatif,high,Reguler,musik_indie,True
+AUD-0883,21,Semarang,Desainer Grafis,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-0884,23,Semarang,Fresh Graduate,low,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0885,22,Semarang,Content Creator,high,VIP,musik_indie;kopi;kuliner;fotografi,True
+AUD-0886,24,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0887,21,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0888,22,Semarang,Mahasiswa Akhir,mid,Presale 1,kopi;streetwear,True
+AUD-0889,24,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;tekno_digital,True
+AUD-0890,20,Semarang,Pelajar SMA/SMK,mid,Presale 1,musik_indie;streetwear;fotografi,True
+AUD-0891,35,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kopi;kuliner;fotografi,True
+AUD-0892,31,Salatiga,Akademisi,mid,Reguler,musik_indie;kopi;streetwear;skincare;fotografi;tekno_digital,True
+AUD-0893,30,Semarang,Akademisi,high,Reguler,streetwear;kuliner,True
+AUD-0894,25,Kendal,Desainer Grafis,high,VIP,musik_indie;streetwear;fotografi;tekno_digital,True
+AUD-0895,25,Semarang,Fresh Graduate,mid,Reguler,musik_indie,True
+AUD-0896,25,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi,True
+AUD-0897,24,Semarang,Barista,high,Reguler,musik_indie;kopi;kuliner;fotografi,True
+AUD-0898,24,Semarang,Desainer Grafis,high,Presale 1,musik_indie;kopi,True
+AUD-0899,25,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0900,21,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0901,17,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0902,25,Ungaran,Desainer Grafis,mid,Early Bird,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0903,18,Semarang,Mahasiswa,low,Early Bird,musik_indie;streetwear;fotografi,True
+AUD-0904,24,Semarang,Content Creator,mid,Presale 1,kuliner,True
+AUD-0905,34,Semarang,Wirausaha,mid,Reguler,musik_indie;kuliner;skincare,True
+AUD-0906,25,Semarang,Content Creator,mid,VIP,musik_indie;kopi;streetwear;kuliner,True
+AUD-0907,24,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0908,22,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0909,19,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0910,24,Semarang,Barista,mid,Early Bird,musik_indie;kopi;kuliner;skincare,True
+AUD-0911,22,Ungaran,Mahasiswa Akhir,mid,Reguler,musik_indie;streetwear,True
+AUD-0912,25,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0913,22,Semarang,Content Creator,mid,Presale 1,streetwear;kuliner;tekno_digital,True
+AUD-0914,20,Kudus,Freelancer Muda,mid,Reguler,musik_indie;kopi;skincare;fotografi,True
+AUD-0915,25,Semarang,Pekerja Muda,mid,Reguler,musik_indie;streetwear;kuliner;skincare;fotografi,True
+AUD-0916,25,Ungaran,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0917,22,Ungaran,Barista,mid,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-0918,26,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0919,22,Semarang,Barista,high,Presale 1,musik_indie;streetwear,True
+AUD-0920,21,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;kuliner,True
+AUD-0921,27,Kudus,Karyawan Swasta,high,VIP,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-0922,23,Semarang,Content Creator,mid,Reguler,musik_indie;streetwear;kuliner;skincare;tekno_digital,True
+AUD-0923,25,Ungaran,Mahasiswa Akhir,high,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0924,20,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;kuliner;fotografi,True
+AUD-0925,20,Semarang,Mahasiswa,mid,Reguler,musik_indie;fotografi,True
+AUD-0926,24,Kendal,Pekerja Muda,mid,Reguler,musik_indie;kopi;streetwear;fotografi,True
+AUD-0927,25,Semarang,Fresh Graduate,high,Reguler,musik_indie;kopi;streetwear,True
+AUD-0928,34,Semarang,Desainer Kreatif,high,Presale 1,musik_indie;kopi,True
+AUD-0929,30,Semarang,Wirausaha,high,VIP,musik_indie;kopi;kuliner;fotografi,True
+AUD-0930,32,Semarang,Desainer Kreatif,high,Reguler,musik_indie;streetwear;fotografi,True
+AUD-0931,21,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi,True
+AUD-0932,32,Semarang,Wirausaha,high,VIP,fotografi;tekno_digital,True
+AUD-0933,24,Ungaran,Fresh Graduate,mid,Early Bird,musik_indie;kopi,True
+AUD-0934,30,Ungaran,Wirausaha,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-0935,23,Semarang,Content Creator,high,Reguler,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-0936,22,Semarang,Desainer Grafis,low,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0937,27,Semarang,Wirausaha,mid,Early Bird,musik_indie;kopi;streetwear;skincare;fotografi,True
+AUD-0938,20,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kopi;tekno_digital,True
+AUD-0939,18,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kuliner;fotografi,True
+AUD-0940,21,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi,True
+AUD-0941,25,Semarang,Content Creator,mid,Early Bird,musik_indie;kuliner;skincare;tekno_digital,True
+AUD-0942,17,Salatiga,Mahasiswa,low,Early Bird,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-0943,23,Semarang,Mahasiswa Akhir,high,VIP,musik_indie;kopi;kuliner;fotografi,True
+AUD-0944,28,Semarang,Karyawan Swasta,high,Presale 1,musik_indie;kopi;streetwear;fotografi,True
+AUD-0945,23,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi,True
+AUD-0946,25,Semarang,Fresh Graduate,low,Early Bird,musik_indie;kopi,True
+AUD-0947,23,Solo,Pekerja Muda,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-0948,25,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-0949,27,Semarang,Desainer Kreatif,high,Reguler,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-0950,26,Ungaran,Manajer Proyek,mid,Presale 1,musik_indie;kuliner;skincare,True
+AUD-0951,29,Semarang,Manajer Proyek,mid,VIP,musik_indie;kopi;streetwear;kuliner;tekno_digital,True
+AUD-0952,24,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear;kuliner,True
+AUD-0953,33,Semarang,Manajer Proyek,high,VIP,musik_indie;kopi,True
+AUD-0954,24,Semarang,Desainer Grafis,low,Early Bird,musik_indie;fotografi,True
+AUD-0955,25,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0956,23,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;kuliner;fotografi,True
+AUD-0957,25,Kendal,Content Creator,mid,Early Bird,musik_indie;kopi;tekno_digital,True
+AUD-0958,21,Semarang,Barista,mid,Early Bird,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-0959,21,Semarang,Pekerja Muda,mid,Reguler,musik_indie;streetwear;skincare,True
+AUD-0960,19,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-0961,20,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;streetwear,True
+AUD-0962,29,Semarang,Wirausaha,high,Reguler,musik_indie;skincare;fotografi;tekno_digital,True
+AUD-0963,35,Salatiga,Karyawan Swasta,high,VIP,musik_indie;kopi,True
+AUD-0964,23,Kudus,Mahasiswa Akhir,mid,Early Bird,musik_indie;streetwear,True
+AUD-0965,23,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;streetwear;skincare;fotografi;tekno_digital,True
+AUD-0966,21,Semarang,Barista,mid,Presale 1,musik_indie;skincare;fotografi,True
+AUD-0967,25,Semarang,Fresh Graduate,low,Early Bird,musik_indie;streetwear;kuliner,True
+AUD-0968,23,Kudus,Fresh Graduate,mid,Presale 1,musik_indie;skincare;fotografi,True
+AUD-0969,24,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-0970,25,Semarang,Mahasiswa Akhir,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-0971,25,Kendal,Pekerja Muda,high,VIP,musik_indie;kopi;streetwear,True
+AUD-0972,24,Kudus,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi,True
+AUD-0973,21,Semarang,Fresh Graduate,mid,VIP,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-0974,27,Salatiga,Manajer Proyek,high,VIP,musik_indie;kopi;streetwear,True
+AUD-0975,26,Semarang,Karyawan Swasta,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-0976,24,Semarang,Mahasiswa Akhir,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-0977,29,Semarang,Manajer Proyek,low,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0978,20,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi;streetwear;kuliner;tekno_digital,True
+AUD-0979,20,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kuliner,True
+AUD-0980,21,Semarang,Mahasiswa Akhir,low,Presale 1,kopi;streetwear;kuliner;fotografi,True
+AUD-0981,20,Semarang,Freelancer Muda,low,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0982,24,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi,True
+AUD-0983,25,Salatiga,Desainer Grafis,mid,Presale 1,musik_indie;skincare,True
+AUD-0984,19,Semarang,Pelajar SMA/SMK,mid,Reguler,kopi;streetwear,True
+AUD-0985,24,Kendal,Pekerja Muda,high,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-0986,21,Semarang,Fresh Graduate,mid,VIP,musik_indie;kopi;skincare;fotografi,True
+AUD-0987,32,Semarang,Karyawan Swasta,mid,Early Bird,musik_indie;kopi;tekno_digital,True
+AUD-0988,20,Semarang,Freelancer Muda,mid,Reguler,musik_indie;kuliner;fotografi,True
+AUD-0989,18,Kendal,Freelancer Muda,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-0990,27,Semarang,Karyawan Swasta,high,Reguler,musik_indie,True
+AUD-0991,24,Semarang,Desainer Grafis,low,Early Bird,kopi;streetwear;fotografi,True
+AUD-0992,23,Semarang,Mahasiswa Akhir,mid,Early Bird,musik_indie,True
+AUD-0993,19,Semarang,Freelancer Muda,mid,Presale 1,skincare,True
+AUD-0994,23,Ungaran,Pekerja Muda,mid,Reguler,musik_indie,True
+AUD-0995,19,Semarang,Pelajar SMA/SMK,high,VIP,musik_indie;kopi;streetwear;kuliner,True
+AUD-0996,23,Semarang,Barista,mid,Reguler,kopi;kuliner;skincare,True
+AUD-0997,21,Semarang,Fresh Graduate,low,Early Bird,musik_indie;kopi;skincare;fotografi,True
+AUD-0998,19,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-0999,22,Kudus,Mahasiswa Akhir,mid,Presale 1,kopi;tekno_digital,True
+AUD-1000,22,Semarang,Pekerja Muda,high,Reguler,musik_indie;kopi;streetwear;skincare,True
+AUD-1001,25,Kendal,Desainer Grafis,mid,Presale 1,musik_indie;kopi;fotografi,True
+AUD-1002,22,Semarang,Barista,mid,Presale 1,musik_indie;kuliner;skincare,True
+AUD-1003,25,Semarang,Mahasiswa Akhir,high,Reguler,musik_indie;kopi;streetwear,True
+AUD-1004,29,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie;kopi;kuliner;fotografi;tekno_digital,True
+AUD-1005,33,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-1006,34,Semarang,Manajer Proyek,mid,Presale 1,kopi,True
+AUD-1007,20,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-1008,24,Semarang,Desainer Grafis,mid,Presale 1,kopi;streetwear;kuliner;fotografi,True
+AUD-1009,32,Semarang,Wirausaha,mid,Presale 1,musik_indie;kopi,True
+AUD-1010,23,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-1011,23,Semarang,Pekerja Muda,high,VIP,kopi;skincare,True
+AUD-1012,23,Semarang,Fresh Graduate,low,Early Bird,musik_indie;kopi;streetwear;kuliner;tekno_digital,True
+AUD-1013,17,Semarang,Mahasiswa,high,VIP,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-1014,21,Semarang,Content Creator,high,Reguler,musik_indie;kopi;skincare;tekno_digital,True
+AUD-1015,24,Kendal,Fresh Graduate,mid,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-1016,21,Kudus,Mahasiswa Akhir,mid,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-1017,31,Semarang,Manajer Proyek,mid,Reguler,musik_indie;skincare;fotografi,True
+AUD-1018,23,Semarang,Content Creator,high,VIP,kopi;streetwear;fotografi;tekno_digital,True
+AUD-1019,24,Semarang,Fresh Graduate,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-1020,31,Semarang,Karyawan Swasta,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-1021,33,Semarang,Wirausaha,mid,Reguler,musik_indie;kopi;skincare;fotografi,True
+AUD-1022,30,Semarang,Karyawan Swasta,low,Presale 1,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-1023,28,Semarang,Akademisi,high,VIP,musik_indie;streetwear;skincare,True
+AUD-1024,21,Salatiga,Mahasiswa Akhir,mid,Early Bird,musik_indie;kopi;kuliner;skincare,True
+AUD-1025,29,Kendal,Manajer Proyek,high,VIP,musik_indie,True
+AUD-1026,23,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-1027,35,Demak,Desainer Kreatif,mid,Presale 1,musik_indie;tekno_digital,True
+AUD-1028,35,Semarang,Akademisi,high,Reguler,musik_indie;kopi,True
+AUD-1029,26,Semarang,Akademisi,high,VIP,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-1030,25,Semarang,Mahasiswa Akhir,high,VIP,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-1031,25,Semarang,Content Creator,high,Reguler,kopi;streetwear;skincare,True
+AUD-1032,19,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-1033,31,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-1034,27,Semarang,Karyawan Swasta,high,VIP,musik_indie;kopi;skincare;tekno_digital,True
+AUD-1035,24,Semarang,Pekerja Muda,high,Reguler,musik_indie;kuliner;skincare,True
+AUD-1036,22,Semarang,Fresh Graduate,low,Early Bird,musik_indie;kuliner;skincare,True
+AUD-1037,29,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;streetwear;kuliner,True
+AUD-1038,23,Semarang,Desainer Grafis,high,Reguler,musik_indie;kuliner;fotografi;tekno_digital,True
+AUD-1039,25,Semarang,Content Creator,mid,Reguler,musik_indie;streetwear,True
+AUD-1040,25,Salatiga,Pekerja Muda,high,VIP,musik_indie;kopi;kuliner;fotografi,True
+AUD-1041,23,Semarang,Mahasiswa Akhir,high,Reguler,musik_indie;kuliner;skincare,True
+AUD-1042,24,Semarang,Pekerja Muda,mid,Reguler,musik_indie;skincare;fotografi,True
+AUD-1043,21,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-1044,25,Semarang,Mahasiswa Akhir,high,VIP,musik_indie;streetwear;kuliner;skincare,True
+AUD-1045,18,Ungaran,Freelancer Muda,low,Presale 1,musik_indie;fotografi,True
+AUD-1046,25,Semarang,Pekerja Muda,high,VIP,musik_indie;kopi;fotografi;tekno_digital,True
+AUD-1047,32,Semarang,Akademisi,mid,Early Bird,musik_indie;streetwear;kuliner;fotografi,True
+AUD-1048,25,Kendal,Fresh Graduate,low,Early Bird,musik_indie;skincare,True
+AUD-1049,30,Semarang,Wirausaha,high,VIP,kopi,True
+AUD-1050,24,Salatiga,Fresh Graduate,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-1051,24,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;fotografi,True
+AUD-1052,30,Semarang,Manajer Proyek,low,Presale 1,musik_indie;kuliner,True
+AUD-1053,35,Semarang,Karyawan Swasta,high,Reguler,musik_indie;kuliner,True
+AUD-1054,25,Ungaran,Barista,mid,Reguler,musik_indie,True
+AUD-1055,27,Kudus,Manajer Proyek,high,VIP,musik_indie;kopi;skincare;tekno_digital,True
+AUD-1056,24,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear;skincare,True
+AUD-1057,23,Semarang,Fresh Graduate,mid,Presale 1,musik_indie,True
+AUD-1058,26,Semarang,Desainer Kreatif,high,Reguler,musik_indie;kuliner,True
+AUD-1059,19,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kuliner;fotografi,True
+AUD-1060,27,Semarang,Manajer Proyek,high,VIP,musik_indie,True
+AUD-1061,29,Salatiga,Wirausaha,high,VIP,musik_indie;streetwear,True
+AUD-1062,17,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;kopi;kuliner;fotografi;tekno_digital,True
+AUD-1063,25,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;skincare,True
+AUD-1064,27,Semarang,Karyawan Swasta,high,VIP,musik_indie;kuliner;fotografi,True
+AUD-1065,23,Semarang,Pekerja Muda,mid,Reguler,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-1066,22,Semarang,Barista,high,Reguler,musik_indie,True
+AUD-1067,33,Semarang,Akademisi,high,VIP,musik_indie;kopi;streetwear;skincare,True
+AUD-1068,23,Semarang,Content Creator,low,Early Bird,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-1069,30,Semarang,Desainer Kreatif,high,VIP,kuliner;skincare,True
+AUD-1070,17,Semarang,Freelancer Muda,low,Early Bird,musik_indie,True
+AUD-1071,24,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-1072,25,Solo,Pekerja Muda,high,Reguler,musik_indie;kuliner,True
+AUD-1073,21,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;kopi;streetwear,True
+AUD-1074,35,Semarang,Manajer Proyek,high,VIP,kopi;kuliner,True
+AUD-1075,22,Ungaran,Content Creator,mid,Reguler,musik_indie;streetwear,True
+AUD-1076,17,Kendal,Mahasiswa,low,Reguler,musik_indie;kopi;streetwear;fotografi;tekno_digital,True
+AUD-1077,21,Semarang,Content Creator,mid,Early Bird,kopi;kuliner,True
+AUD-1078,24,Semarang,Mahasiswa Akhir,mid,Early Bird,skincare,True
+AUD-1079,25,Semarang,Pekerja Muda,mid,Early Bird,musik_indie;kuliner,True
+AUD-1080,27,Semarang,Akademisi,mid,Early Bird,musik_indie;kopi;kuliner;skincare,True
+AUD-1081,22,Semarang,Barista,mid,Reguler,musik_indie;kopi;tekno_digital,True
+AUD-1082,20,Salatiga,Mahasiswa,mid,Presale 1,musik_indie;skincare,True
+AUD-1083,25,Semarang,Fresh Graduate,mid,VIP,musik_indie;kopi;streetwear;fotografi,True
+AUD-1084,24,Semarang,Content Creator,high,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-1085,19,Semarang,Freelancer Muda,mid,Early Bird,musik_indie;kopi;kuliner;skincare,True
+AUD-1086,25,Kendal,Content Creator,mid,Reguler,musik_indie;kopi,True
+AUD-1087,32,Kudus,Wirausaha,high,VIP,musik_indie;kuliner;skincare,True
+AUD-1088,30,Semarang,Akademisi,mid,VIP,musik_indie;kopi;streetwear;fotografi,True
+AUD-1089,23,Ungaran,Desainer Grafis,mid,Reguler,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-1090,25,Ungaran,Fresh Graduate,mid,Presale 1,musik_indie;kopi;kuliner;fotografi,True
+AUD-1091,33,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-1092,21,Ungaran,Mahasiswa Akhir,high,VIP,musik_indie;streetwear;kuliner;skincare,True
+AUD-1093,21,Semarang,Fresh Graduate,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-1094,25,Semarang,Fresh Graduate,high,Reguler,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-1095,25,Ungaran,Desainer Grafis,high,VIP,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-1096,25,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi,True
+AUD-1097,23,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-1098,19,Semarang,Pelajar SMA/SMK,low,Reguler,streetwear,True
+AUD-1099,19,Semarang,Pelajar SMA/SMK,high,Presale 1,musik_indie;streetwear;skincare,True
+AUD-1100,18,Semarang,Pelajar SMA/SMK,mid,Presale 1,musik_indie;kopi;skincare;fotografi,True
+AUD-1101,21,Semarang,Mahasiswa Akhir,mid,Presale 1,kopi;kuliner;skincare,True
+AUD-1102,23,Semarang,Barista,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-1103,25,Semarang,Fresh Graduate,high,Reguler,musik_indie;kuliner,True
+AUD-1104,23,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear;kuliner,True
+AUD-1105,23,Semarang,Pekerja Muda,high,VIP,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-1106,22,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;streetwear;fotografi;tekno_digital,True
+AUD-1107,17,Semarang,Freelancer Muda,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-1108,34,Semarang,Wirausaha,high,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-1109,32,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie;skincare,True
+AUD-1110,17,Yogyakarta,Pelajar SMA/SMK,low,Early Bird,kopi;streetwear;kuliner,True
+AUD-1111,25,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;kuliner;fotografi,True
+AUD-1112,24,Semarang,Barista,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-1113,24,Semarang,Pekerja Muda,mid,Early Bird,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-1114,17,Semarang,Mahasiswa,low,Early Bird,kopi;skincare;fotografi,True
+AUD-1115,25,Semarang,Pekerja Muda,mid,Early Bird,musik_indie;kopi;streetwear,True
+AUD-1116,17,Semarang,Mahasiswa,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare;tekno_digital,True
+AUD-1117,25,Semarang,Barista,mid,Reguler,musik_indie;streetwear;kuliner,True
+AUD-1118,24,Semarang,Barista,low,Presale 1,kopi;tekno_digital,True
+AUD-1119,20,Kendal,Pelajar SMA/SMK,low,Early Bird,musik_indie;fotografi,True
+AUD-1120,17,Demak,Freelancer Muda,low,Presale 1,musik_indie;kuliner,True
+AUD-1121,26,Semarang,Manajer Proyek,high,Reguler,musik_indie;streetwear;skincare,True
+AUD-1122,32,Semarang,Karyawan Swasta,high,VIP,musik_indie;kopi;fotografi;tekno_digital,True
+AUD-1123,19,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-1124,22,Ungaran,Content Creator,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-1125,19,Semarang,Pelajar SMA/SMK,mid,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-1126,18,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;streetwear,True
+AUD-1127,18,Semarang,Pelajar SMA/SMK,low,Early Bird,kopi;streetwear;kuliner,True
+AUD-1128,23,Kendal,Content Creator,low,Presale 1,kopi;kuliner;skincare,True
+AUD-1129,18,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-1130,18,Semarang,Freelancer Muda,mid,Reguler,musik_indie;streetwear;kuliner,True
+AUD-1131,32,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;streetwear;kuliner,True
+AUD-1132,31,Semarang,Manajer Proyek,high,Reguler,musik_indie;fotografi;tekno_digital,True
+AUD-1133,22,Semarang,Mahasiswa Akhir,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-1134,17,Semarang,Mahasiswa,low,Reguler,musik_indie;streetwear;fotografi,True
+AUD-1135,22,Salatiga,Barista,low,Presale 1,musik_indie;kopi,True
+AUD-1136,30,Demak,Manajer Proyek,high,VIP,musik_indie;streetwear;kuliner;skincare;fotografi,True
+AUD-1137,22,Semarang,Fresh Graduate,high,VIP,musik_indie;kuliner,True
+AUD-1138,23,Semarang,Barista,mid,Reguler,kopi;streetwear,True
+AUD-1139,23,Semarang,Barista,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare;fotografi;tekno_digital,True
+AUD-1140,33,Semarang,Manajer Proyek,mid,Presale 1,kuliner;skincare,True
+AUD-1141,30,Semarang,Desainer Kreatif,high,VIP,musik_indie,True
+AUD-1142,21,Semarang,Barista,mid,Presale 1,musik_indie;streetwear;skincare,True
+AUD-1143,26,Semarang,Manajer Proyek,high,Reguler,musik_indie,True
+AUD-1144,22,Semarang,Desainer Grafis,mid,Presale 1,kopi;streetwear;kuliner,True
+AUD-1145,20,Ungaran,Freelancer Muda,high,Reguler,musik_indie;kopi;skincare;tekno_digital,True
+AUD-1146,24,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi,True
+AUD-1147,24,Salatiga,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-1148,21,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kuliner,True
+AUD-1149,24,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-1150,21,Semarang,Barista,mid,Early Bird,musik_indie;streetwear;kuliner,True
+AUD-1151,21,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi,True
+AUD-1152,23,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kuliner;skincare;tekno_digital,True
+AUD-1153,25,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;skincare,True
+AUD-1154,33,Semarang,Karyawan Swasta,high,Reguler,musik_indie;kopi;tekno_digital,True
+AUD-1155,17,Semarang,Freelancer Muda,mid,Reguler,musik_indie,True
+AUD-1156,19,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi,True
+AUD-1157,18,Semarang,Pelajar SMA/SMK,mid,Reguler,kopi;streetwear;skincare,True
+AUD-1158,30,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;kopi;streetwear;skincare;fotografi,True
+AUD-1159,20,Semarang,Freelancer Muda,high,Reguler,musik_indie,True
+AUD-1160,21,Semarang,Fresh Graduate,low,Early Bird,kopi,True
+AUD-1161,22,Semarang,Barista,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-1162,24,Salatiga,Pekerja Muda,mid,Early Bird,musik_indie;kopi;skincare,True
+AUD-1163,17,Semarang,Freelancer Muda,high,Presale 1,musik_indie;skincare,True
+AUD-1164,17,Salatiga,Mahasiswa,mid,Presale 1,musik_indie;kopi;kuliner;skincare,True
+AUD-1165,27,Semarang,Akademisi,high,VIP,musik_indie;kuliner,True
+AUD-1166,25,Semarang,Pekerja Muda,low,Presale 1,streetwear;kuliner,True
+AUD-1167,25,Demak,Mahasiswa Akhir,mid,Early Bird,musik_indie;streetwear;kuliner;skincare;fotografi,True
+AUD-1168,17,Semarang,Freelancer Muda,high,Reguler,musik_indie;kuliner;tekno_digital,True
+AUD-1169,17,Semarang,Mahasiswa,mid,Presale 1,musik_indie;streetwear;skincare,True
+AUD-1170,22,Salatiga,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;fotografi,True
+AUD-1171,24,Semarang,Content Creator,low,Presale 1,skincare,True
+AUD-1172,27,Semarang,Karyawan Swasta,low,Early Bird,kopi;tekno_digital,True
+AUD-1173,25,Semarang,Fresh Graduate,mid,Presale 1,skincare,True
+AUD-1174,23,Semarang,Barista,mid,Reguler,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-1175,20,Semarang,Mahasiswa,low,Early Bird,kopi;streetwear;tekno_digital,True
+AUD-1176,23,Semarang,Content Creator,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-1177,27,Demak,Akademisi,mid,Reguler,musik_indie;streetwear;skincare;fotografi;tekno_digital,True
+AUD-1178,21,Semarang,Barista,low,Early Bird,musik_indie;kopi,True
+AUD-1179,24,Semarang,Mahasiswa Akhir,low,Early Bird,musik_indie;kuliner;skincare,True
+AUD-1180,21,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;skincare,True
+AUD-1181,22,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;fotografi,True
+AUD-1182,35,Semarang,Wirausaha,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-1183,22,Salatiga,Content Creator,high,VIP,musik_indie;kopi,True
+AUD-1184,19,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-1185,17,Kendal,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-1186,20,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear;skincare,True
+AUD-1187,20,Salatiga,Mahasiswa,high,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-1188,21,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;skincare;fotografi;tekno_digital,True
+AUD-1189,19,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kuliner,True
+AUD-1190,25,Salatiga,Desainer Grafis,mid,Reguler,musik_indie;streetwear;kuliner;fotografi,True
+AUD-1191,21,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-1192,23,Salatiga,Mahasiswa Akhir,mid,Presale 1,musik_indie,True
+AUD-1193,27,Semarang,Akademisi,high,VIP,kopi;streetwear,True
+AUD-1194,17,Semarang,Freelancer Muda,mid,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-1195,19,Ungaran,Freelancer Muda,low,Presale 1,musik_indie;kopi;tekno_digital,True
+AUD-1196,19,Semarang,Mahasiswa,high,VIP,musik_indie;skincare,True
+AUD-1197,26,Semarang,Karyawan Swasta,high,Reguler,musik_indie;kuliner;fotografi,True
+AUD-1198,17,Salatiga,Mahasiswa,high,VIP,musik_indie;streetwear;kuliner;fotografi,True
+AUD-1199,18,Semarang,Freelancer Muda,mid,VIP,musik_indie;streetwear,True
+AUD-1200,29,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-1201,35,Semarang,Desainer Kreatif,high,VIP,musik_indie,True
+AUD-1202,32,Semarang,Wirausaha,high,Reguler,musik_indie;kuliner,True
+AUD-1203,22,Semarang,Mahasiswa Akhir,low,Early Bird,musik_indie;tekno_digital,True
+AUD-1204,18,Demak,Freelancer Muda,low,Early Bird,musik_indie;streetwear,True
+AUD-1205,23,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-1206,24,Semarang,Mahasiswa Akhir,high,VIP,musik_indie;streetwear;kuliner,True
+AUD-1207,32,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;kopi;skincare;tekno_digital,True
+AUD-1208,21,Semarang,Fresh Graduate,mid,VIP,musik_indie;skincare;fotografi,True
+AUD-1209,21,Kendal,Content Creator,high,Presale 1,musik_indie;streetwear,True
+AUD-1210,22,Semarang,Desainer Grafis,high,Presale 1,musik_indie;kuliner;skincare,True
+AUD-1211,19,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;streetwear;kuliner;fotografi,True
+AUD-1212,22,Semarang,Mahasiswa Akhir,high,VIP,musik_indie;streetwear;skincare,True
+AUD-1213,20,Kendal,Mahasiswa,mid,Presale 1,musik_indie;skincare;fotografi,True
+AUD-1214,23,Kendal,Pekerja Muda,mid,Early Bird,musik_indie;kopi;streetwear;skincare;fotografi;tekno_digital,True
+AUD-1215,24,Semarang,Pekerja Muda,high,Reguler,musik_indie;kuliner;fotografi,True
+AUD-1216,32,Semarang,Wirausaha,mid,Early Bird,streetwear;skincare,True
+AUD-1217,18,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-1218,21,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;streetwear;skincare,True
+AUD-1219,22,Semarang,Barista,mid,Early Bird,kopi;skincare;fotografi,True
+AUD-1220,17,Semarang,Pelajar SMA/SMK,low,Reguler,musik_indie;kopi,True
+AUD-1221,22,Semarang,Fresh Graduate,mid,Early Bird,musik_indie,True
+AUD-1222,20,Ungaran,Freelancer Muda,mid,Presale 1,musik_indie;streetwear;skincare;fotografi;tekno_digital,True
+AUD-1223,23,Semarang,Desainer Grafis,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-1224,20,Semarang,Pelajar SMA/SMK,mid,Presale 1,musik_indie;kuliner,True
+AUD-1225,25,Semarang,Barista,mid,Early Bird,musik_indie;kuliner,True
+AUD-1226,21,Semarang,Mahasiswa Akhir,low,Presale 1,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-1227,33,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;kopi,True
+AUD-1228,23,Semarang,Content Creator,mid,Presale 1,musik_indie;streetwear;kuliner,True
+AUD-1229,24,Semarang,Content Creator,mid,Reguler,musik_indie;kopi,True
+AUD-1230,32,Semarang,Akademisi,high,VIP,musik_indie;streetwear,True
+AUD-1231,18,Semarang,Mahasiswa,mid,Reguler,musik_indie;kuliner,True
+AUD-1232,23,Salatiga,Mahasiswa Akhir,high,Reguler,musik_indie;kuliner;skincare,True
+AUD-1233,20,Semarang,Mahasiswa,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-1234,25,Semarang,Mahasiswa Akhir,high,VIP,musik_indie;kuliner,True
+AUD-1235,35,Semarang,Manajer Proyek,mid,Early Bird,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-1236,20,Semarang,Pelajar SMA/SMK,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-1237,21,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;skincare,True
+AUD-1238,25,Semarang,Desainer Grafis,mid,Presale 1,kopi;streetwear;kuliner,True
+AUD-1239,31,Semarang,Desainer Kreatif,mid,Early Bird,musik_indie;streetwear;kuliner,True
+AUD-1240,20,Semarang,Freelancer Muda,low,Early Bird,musik_indie;streetwear,True
+AUD-1241,25,Semarang,Desainer Grafis,mid,Reguler,musik_indie;streetwear;kuliner;skincare;fotografi,True
+AUD-1242,19,Kendal,Mahasiswa,low,Early Bird,musik_indie;kopi;tekno_digital,True
+AUD-1243,25,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-1244,18,Semarang,Mahasiswa,low,Early Bird,musik_indie;kuliner;tekno_digital,True
+AUD-1245,32,Semarang,Desainer Kreatif,high,VIP,musik_indie;kopi;fotografi;tekno_digital,True
+AUD-1246,18,Semarang,Freelancer Muda,high,VIP,musik_indie;streetwear,True
+AUD-1247,24,Semarang,Pekerja Muda,low,Early Bird,musik_indie;streetwear;kuliner,True
+AUD-1248,17,Semarang,Mahasiswa,low,Reguler,musik_indie;tekno_digital,True
+AUD-1249,25,Salatiga,Mahasiswa Akhir,low,Presale 1,musik_indie;streetwear,True
+AUD-1250,19,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-1251,20,Semarang,Freelancer Muda,mid,Early Bird,kuliner;skincare,True
+AUD-1252,17,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-1253,21,Semarang,Pekerja Muda,mid,VIP,musik_indie;kopi;kuliner;fotografi,True
+AUD-1254,26,Semarang,Desainer Kreatif,high,VIP,musik_indie;kopi;kuliner;fotografi,True
+AUD-1255,23,Demak,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-1256,19,Semarang,Freelancer Muda,low,Presale 1,musik_indie;skincare,True
+AUD-1257,24,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-1258,34,Semarang,Akademisi,mid,Presale 1,musik_indie;kuliner;fotografi,True
+AUD-1259,23,Ungaran,Pekerja Muda,high,Reguler,musik_indie;kopi,True
+AUD-1260,31,Semarang,Desainer Kreatif,high,Reguler,musik_indie;streetwear;kuliner;skincare,True
+AUD-1261,23,Semarang,Mahasiswa Akhir,mid,Presale 1,kopi;kuliner;tekno_digital,True
+AUD-1262,19,Semarang,Freelancer Muda,high,VIP,streetwear;kuliner;skincare,True
+AUD-1263,24,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-1264,19,Semarang,Mahasiswa,high,Reguler,musik_indie;kuliner;fotografi;tekno_digital,True
+AUD-1265,26,Semarang,Karyawan Swasta,mid,Early Bird,kopi;kuliner,True
+AUD-1266,18,Ungaran,Mahasiswa,low,Presale 1,musik_indie;kopi;kuliner,True
+AUD-1267,18,Semarang,Mahasiswa,low,Early Bird,musik_indie;fotografi,True
+AUD-1268,22,Semarang,Pekerja Muda,high,Reguler,musik_indie;kuliner,True
+AUD-1269,24,Semarang,Pekerja Muda,high,Reguler,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-1270,21,Kendal,Desainer Grafis,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-1271,25,Kendal,Mahasiswa Akhir,high,Reguler,musik_indie;kopi,True
+AUD-1272,24,Demak,Content Creator,mid,Presale 1,musik_indie;kopi;kuliner;fotografi,True
+AUD-1273,25,Semarang,Barista,mid,Presale 1,kopi,True
+AUD-1274,20,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-1275,25,Semarang,Content Creator,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-1276,23,Semarang,Pekerja Muda,high,VIP,kopi;streetwear;kuliner;skincare;tekno_digital,True
+AUD-1277,22,Semarang,Pekerja Muda,low,Early Bird,musik_indie;skincare,True
+AUD-1278,21,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-1279,31,Semarang,Desainer Kreatif,mid,Reguler,musik_indie;skincare;tekno_digital,True
+AUD-1280,22,Semarang,Pekerja Muda,high,VIP,musik_indie;kopi;streetwear;kuliner,True
+AUD-1281,24,Salatiga,Barista,mid,Presale 1,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-1282,25,Semarang,Desainer Grafis,high,Reguler,musik_indie;skincare;fotografi;tekno_digital,True
+AUD-1283,21,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-1284,18,Semarang,Freelancer Muda,mid,Reguler,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-1285,27,Semarang,Manajer Proyek,mid,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-1286,21,Kendal,Content Creator,mid,VIP,musik_indie;kopi;streetwear;kuliner,True
+AUD-1287,22,Semarang,Barista,mid,Early Bird,streetwear;kuliner;skincare,True
+AUD-1288,33,Demak,Akademisi,high,Reguler,kopi;fotografi,True
+AUD-1289,21,Kendal,Barista,mid,Early Bird,musik_indie;kopi;kuliner;fotografi,True
+AUD-1290,22,Salatiga,Fresh Graduate,mid,Reguler,streetwear;kuliner;tekno_digital,True
+AUD-1291,25,Semarang,Pekerja Muda,low,Early Bird,musik_indie;kuliner,True
+AUD-1292,18,Semarang,Mahasiswa,mid,Presale 1,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-1293,24,Semarang,Content Creator,mid,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-1294,24,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie,True
+AUD-1295,17,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi,True
+AUD-1296,35,Semarang,Desainer Kreatif,mid,Reguler,musik_indie;kuliner;tekno_digital,True
+AUD-1297,32,Semarang,Manajer Proyek,high,VIP,musik_indie;kopi;kuliner;skincare;fotografi;tekno_digital,True
+AUD-1298,25,Semarang,Content Creator,high,Reguler,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-1299,18,Semarang,Pelajar SMA/SMK,mid,Early Bird,musik_indie;streetwear;kuliner;skincare;tekno_digital,True
+AUD-1300,26,Solo,Manajer Proyek,high,VIP,musik_indie;kopi;kuliner,True
+AUD-1301,24,Semarang,Barista,high,VIP,skincare,True
+AUD-1302,21,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;skincare,True
+AUD-1303,20,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;streetwear;kuliner,True
+AUD-1304,24,Semarang,Mahasiswa Akhir,high,Reguler,musik_indie;kopi;skincare;fotografi;tekno_digital,True
+AUD-1305,24,Semarang,Barista,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-1306,17,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-1307,24,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kopi;streetwear;fotografi,True
+AUD-1308,27,Semarang,Desainer Kreatif,mid,Reguler,musik_indie;kopi;kuliner;fotografi,True
+AUD-1309,20,Semarang,Freelancer Muda,low,Reguler,musik_indie;kopi;skincare,True
+AUD-1310,21,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;streetwear;kuliner;fotografi,True
+AUD-1311,24,Semarang,Content Creator,mid,Reguler,musik_indie;streetwear;kuliner;skincare,True
+AUD-1312,23,Semarang,Desainer Grafis,high,Reguler,musik_indie;streetwear;tekno_digital,True
+AUD-1313,17,Semarang,Freelancer Muda,low,Early Bird,musik_indie,True
+AUD-1314,22,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;kopi;kuliner,True
+AUD-1315,35,Salatiga,Akademisi,high,VIP,musik_indie;kuliner;skincare,True
+AUD-1316,23,Ungaran,Fresh Graduate,high,Reguler,musik_indie;kopi;streetwear,True
+AUD-1317,18,Semarang,Mahasiswa,high,VIP,musik_indie;kopi;kuliner;skincare,True
+AUD-1318,28,Semarang,Akademisi,mid,Presale 1,musik_indie;kopi;streetwear;kuliner,True
+AUD-1319,25,Semarang,Desainer Grafis,mid,Early Bird,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-1320,17,Semarang,Mahasiswa,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-1321,31,Semarang,Akademisi,mid,Early Bird,musik_indie;kopi,True
+AUD-1322,25,Semarang,Barista,low,Early Bird,musik_indie;kopi,True
+AUD-1323,22,Semarang,Barista,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-1324,20,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;streetwear;kuliner;skincare;fotografi,True
+AUD-1325,21,Semarang,Mahasiswa Akhir,low,Early Bird,musik_indie;kopi,True
+AUD-1326,25,Semarang,Fresh Graduate,mid,Early Bird,musik_indie;kopi;streetwear,True
+AUD-1327,31,Semarang,Wirausaha,high,VIP,musik_indie;streetwear;skincare;fotografi,True
+AUD-1328,18,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-1329,19,Semarang,Mahasiswa,mid,Reguler,musik_indie;streetwear,True
+AUD-1330,33,Semarang,Wirausaha,high,VIP,musik_indie;kopi;kuliner;fotografi,True
+AUD-1331,19,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi,True
+AUD-1332,24,Ungaran,Content Creator,mid,Presale 1,kopi,True
+AUD-1333,26,Semarang,Karyawan Swasta,high,Reguler,musik_indie,True
+AUD-1334,19,Semarang,Freelancer Muda,low,Presale 1,musik_indie;kopi;streetwear;kuliner,True
+AUD-1335,18,Semarang,Pelajar SMA/SMK,low,Reguler,musik_indie;streetwear,True
+AUD-1336,17,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-1337,22,Salatiga,Content Creator,mid,Presale 1,musik_indie;kuliner;skincare,True
+AUD-1338,27,Semarang,Wirausaha,high,Reguler,kopi;kuliner,True
+AUD-1339,19,Semarang,Freelancer Muda,low,Early Bird,kopi;skincare,True
+AUD-1340,23,Salatiga,Barista,high,Reguler,musik_indie;kopi;streetwear;kuliner;fotografi;tekno_digital,True
+AUD-1341,25,Semarang,Mahasiswa Akhir,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-1342,17,Semarang,Mahasiswa,high,Reguler,musik_indie,True
+AUD-1343,25,Semarang,Barista,mid,Reguler,streetwear;kuliner;tekno_digital,True
+AUD-1344,25,Yogyakarta,Content Creator,mid,Presale 1,musik_indie;streetwear;skincare,True
+AUD-1345,18,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;kopi;fotografi,True
+AUD-1346,25,Salatiga,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;fotografi,True
+AUD-1347,23,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-1348,25,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-1349,19,Semarang,Pelajar SMA/SMK,mid,Reguler,kopi;streetwear;kuliner;tekno_digital,True
+AUD-1350,23,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-1351,17,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;skincare,True
+AUD-1352,18,Semarang,Freelancer Muda,mid,Reguler,musik_indie;kopi;streetwear;fotografi,True
+AUD-1353,23,Semarang,Pekerja Muda,low,Early Bird,musik_indie;kopi;streetwear;kuliner;skincare,True
+AUD-1354,32,Semarang,Karyawan Swasta,high,Reguler,musik_indie,True
+AUD-1355,19,Semarang,Pelajar SMA/SMK,high,Reguler,musik_indie;kopi,True
+AUD-1356,27,Semarang,Desainer Kreatif,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-1357,17,Semarang,Mahasiswa,low,Early Bird,musik_indie;streetwear;fotografi,True
+AUD-1358,26,Salatiga,Manajer Proyek,mid,Presale 1,musik_indie;streetwear;fotografi;tekno_digital,True
+AUD-1359,23,Solo,Fresh Graduate,low,Reguler,musik_indie;kopi;streetwear;skincare;fotografi,True
+AUD-1360,24,Kendal,Desainer Grafis,high,VIP,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-1361,21,Semarang,Desainer Grafis,high,VIP,musik_indie;kopi;streetwear;skincare,True
+AUD-1362,20,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kuliner,True
+AUD-1363,22,Semarang,Pekerja Muda,mid,Early Bird,musik_indie;kopi,True
+AUD-1364,17,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;kuliner,True
+AUD-1365,17,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-1366,19,Solo,Pelajar SMA/SMK,mid,Presale 1,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-1367,24,Semarang,Content Creator,mid,Reguler,musik_indie;streetwear;kuliner;fotografi;tekno_digital,True
+AUD-1368,23,Kendal,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-1369,23,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;streetwear;fotografi,True
+AUD-1370,21,Semarang,Content Creator,mid,Reguler,musik_indie;kopi,True
+AUD-1371,20,Semarang,Mahasiswa,low,Early Bird,musik_indie;streetwear;fotografi,True
+AUD-1372,18,Ungaran,Mahasiswa,mid,Presale 1,musik_indie;kopi;kuliner;fotografi,True
+AUD-1373,25,Semarang,Desainer Grafis,low,Early Bird,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-1374,21,Ungaran,Mahasiswa Akhir,high,VIP,musik_indie;kopi;fotografi,True
+AUD-1375,20,Kendal,Freelancer Muda,high,VIP,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-1376,21,Ungaran,Fresh Graduate,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-1377,22,Semarang,Desainer Grafis,mid,Reguler,musik_indie;streetwear,True
+AUD-1378,23,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;kuliner;skincare;fotografi,True
+AUD-1379,24,Semarang,Barista,high,Reguler,musik_indie;streetwear;tekno_digital,True
+AUD-1380,32,Semarang,Desainer Kreatif,mid,Reguler,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-1381,21,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-1382,18,Semarang,Mahasiswa,mid,Presale 1,musik_indie;kopi,True
+AUD-1383,24,Semarang,Mahasiswa Akhir,low,Presale 1,musik_indie,True
+AUD-1384,19,Semarang,Freelancer Muda,low,Early Bird,streetwear;kuliner,True
+AUD-1385,24,Semarang,Content Creator,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-1386,21,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kuliner,True
+AUD-1387,20,Kudus,Freelancer Muda,mid,Reguler,musik_indie;kopi,True
+AUD-1388,22,Demak,Fresh Graduate,mid,Reguler,kopi;kuliner,True
+AUD-1389,25,Demak,Content Creator,mid,Early Bird,musik_indie;kopi;skincare;fotografi,True
+AUD-1390,21,Ungaran,Barista,high,Reguler,musik_indie;streetwear;skincare,True
+AUD-1391,19,Semarang,Pelajar SMA/SMK,low,Early Bird,kuliner,True
+AUD-1392,35,Semarang,Manajer Proyek,mid,Reguler,musik_indie;kopi;skincare;fotografi,True
+AUD-1393,23,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-1394,17,Semarang,Mahasiswa,mid,Presale 1,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-1395,22,Semarang,Desainer Grafis,mid,Reguler,musik_indie;streetwear;kuliner;skincare,True
+AUD-1396,17,Semarang,Mahasiswa,mid,Reguler,musik_indie;kopi;skincare;tekno_digital,True
+AUD-1397,29,Semarang,Manajer Proyek,mid,Presale 1,musik_indie;kopi;kuliner,True
+AUD-1398,17,Semarang,Freelancer Muda,low,Early Bird,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-1399,18,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-1400,32,Semarang,Manajer Proyek,mid,Reguler,musik_indie;kopi,True
+AUD-1401,19,Semarang,Freelancer Muda,mid,Presale 1,musik_indie;kuliner;skincare;fotografi;tekno_digital,True
+AUD-1402,20,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;kopi,True
+AUD-1403,17,Semarang,Freelancer Muda,high,Reguler,musik_indie;kopi;streetwear;kuliner;skincare;fotografi,True
+AUD-1404,33,Semarang,Wirausaha,high,Reguler,musik_indie;kuliner;skincare,True
+AUD-1405,25,Yogyakarta,Pekerja Muda,low,Early Bird,musik_indie;kopi;fotografi;tekno_digital,True
+AUD-1406,32,Semarang,Desainer Kreatif,mid,Presale 1,musik_indie;skincare;tekno_digital,True
+AUD-1407,26,Semarang,Akademisi,mid,Presale 1,musik_indie;kopi;kuliner;skincare,True
+AUD-1408,19,Semarang,Mahasiswa,low,Presale 1,musik_indie,True
+AUD-1409,32,Semarang,Desainer Kreatif,mid,Reguler,musik_indie;skincare,True
+AUD-1410,20,Semarang,Pelajar SMA/SMK,mid,Reguler,musik_indie;tekno_digital,True
+AUD-1411,17,Ungaran,Mahasiswa,low,Presale 1,kopi;streetwear;kuliner,True
+AUD-1412,24,Semarang,Pekerja Muda,mid,Presale 1,musik_indie;kuliner;tekno_digital,True
+AUD-1413,20,Semarang,Mahasiswa,high,VIP,musik_indie;kopi;streetwear;skincare,True
+AUD-1414,21,Semarang,Fresh Graduate,mid,Reguler,musik_indie;kopi;streetwear;skincare,True
+AUD-1415,23,Semarang,Content Creator,mid,Reguler,musik_indie;kuliner;skincare,True
+AUD-1416,24,Semarang,Pekerja Muda,mid,Reguler,musik_indie,True
+AUD-1417,27,Ungaran,Akademisi,high,VIP,musik_indie;kopi;kuliner,True
+AUD-1418,17,Semarang,Mahasiswa,high,Reguler,musik_indie;streetwear,True
+AUD-1419,25,Semarang,Barista,high,Reguler,musik_indie;streetwear;kuliner,True
+AUD-1420,18,Semarang,Pelajar SMA/SMK,low,Presale 1,musik_indie;kopi;streetwear;fotografi,True
+AUD-1421,19,Semarang,Mahasiswa,mid,Presale 1,musik_indie;kuliner;fotografi,True
+AUD-1422,25,Semarang,Barista,mid,Presale 1,musik_indie;kuliner;tekno_digital,True
+AUD-1423,23,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear;kuliner;tekno_digital,True
+AUD-1424,23,Salatiga,Barista,high,Presale 1,musik_indie;kopi,True
+AUD-1425,19,Semarang,Mahasiswa,mid,Presale 1,musik_indie;streetwear,True
+AUD-1426,24,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-1427,20,Semarang,Pelajar SMA/SMK,low,Early Bird,musik_indie;kopi;streetwear,True
+AUD-1428,22,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi,True
+AUD-1429,25,Semarang,Desainer Grafis,mid,Reguler,musik_indie;kopi;fotografi,True
+AUD-1430,24,Semarang,Content Creator,mid,VIP,musik_indie;streetwear;kuliner,True
+AUD-1431,24,Semarang,Content Creator,mid,Reguler,kopi;kuliner,True
+AUD-1432,24,Salatiga,Mahasiswa Akhir,mid,Presale 1,musik_indie;kuliner;skincare,True
+AUD-1433,25,Salatiga,Barista,low,Reguler,musik_indie;kopi;kuliner,True
+AUD-1434,19,Semarang,Mahasiswa,low,Presale 1,musik_indie;kuliner,True
+AUD-1435,25,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;streetwear;kuliner;skincare,True
+AUD-1436,33,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kuliner;fotografi;tekno_digital,True
+AUD-1437,19,Semarang,Mahasiswa,mid,Early Bird,musik_indie;kopi;streetwear,True
+AUD-1438,21,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;streetwear;kuliner,True
+AUD-1439,33,Kudus,Wirausaha,high,Reguler,musik_indie;streetwear;tekno_digital,True
+AUD-1440,30,Semarang,Manajer Proyek,high,VIP,musik_indie;kuliner,True
+AUD-1441,23,Semarang,Mahasiswa Akhir,mid,Reguler,musik_indie;kopi;streetwear;tekno_digital,True
+AUD-1442,22,Demak,Barista,high,Reguler,musik_indie;kopi;kuliner,True
+AUD-1443,25,Semarang,Desainer Grafis,low,Early Bird,musik_indie;kopi;kuliner;fotografi,True
+AUD-1444,23,Semarang,Barista,mid,Presale 1,musik_indie;kopi,True
+AUD-1445,23,Semarang,Pekerja Muda,mid,Reguler,kopi;fotografi,True
+AUD-1446,22,Solo,Barista,mid,Reguler,musik_indie;kopi,True
+AUD-1447,19,Salatiga,Freelancer Muda,mid,Presale 1,musik_indie;streetwear,True
+AUD-1448,24,Semarang,Barista,mid,VIP,musik_indie;kopi;streetwear;kuliner;skincare;fotografi;tekno_digital,True
+AUD-1449,17,Semarang,Mahasiswa,low,Early Bird,musik_indie;kopi;streetwear;kuliner;fotografi,True
+AUD-1450,34,Kendal,Desainer Kreatif,high,Reguler,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-1451,19,Semarang,Mahasiswa,low,Early Bird,musik_indie;streetwear,True
+AUD-1452,25,Semarang,Mahasiswa Akhir,mid,Reguler,kopi;streetwear;fotografi,True
+AUD-1453,27,Semarang,Manajer Proyek,mid,Reguler,musik_indie;kuliner,True
+AUD-1454,35,Semarang,Desainer Kreatif,high,Reguler,musik_indie;kuliner;fotografi,True
+AUD-1455,20,Semarang,Freelancer Muda,low,Early Bird,musik_indie,True
+AUD-1456,29,Semarang,Wirausaha,high,Reguler,musik_indie;streetwear;kuliner;tekno_digital,True
+AUD-1457,21,Semarang,Barista,mid,Reguler,kopi;streetwear,True
+AUD-1458,24,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-1459,25,Semarang,Content Creator,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-1460,22,Semarang,Pekerja Muda,mid,Reguler,musik_indie;kopi;streetwear;kuliner;skincare;tekno_digital,True
+AUD-1461,24,Kudus,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear;skincare;fotografi;tekno_digital,True
+AUD-1462,25,Ungaran,Content Creator,mid,Presale 1,kopi,True
+AUD-1463,17,Semarang,Pelajar SMA/SMK,mid,Presale 1,musik_indie;kopi;streetwear;skincare,True
+AUD-1464,27,Semarang,Manajer Proyek,high,VIP,musik_indie;skincare,True
+AUD-1465,23,Semarang,Content Creator,mid,Early Bird,musik_indie;kopi;streetwear;kuliner,True
+AUD-1466,25,Ungaran,Mahasiswa Akhir,mid,Presale 1,streetwear;fotografi,True
+AUD-1467,24,Kudus,Pekerja Muda,mid,Early Bird,musik_indie;kopi;kuliner;tekno_digital,True
+AUD-1468,19,Semarang,Mahasiswa,low,Presale 1,musik_indie,True
+AUD-1469,28,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kuliner,True
+AUD-1470,19,Solo,Freelancer Muda,low,Early Bird,musik_indie;tekno_digital,True
+AUD-1471,29,Semarang,Manajer Proyek,mid,Reguler,musik_indie;kopi;kuliner,True
+AUD-1472,21,Semarang,Content Creator,mid,Presale 1,musik_indie,True
+AUD-1473,22,Semarang,Barista,low,Reguler,kopi;skincare;fotografi;tekno_digital,True
+AUD-1474,20,Semarang,Freelancer Muda,low,Early Bird,musik_indie;streetwear,True
+AUD-1475,21,Ungaran,Barista,mid,Presale 1,musik_indie;streetwear;skincare;tekno_digital,True
+AUD-1476,21,Semarang,Pekerja Muda,high,Presale 1,musik_indie;kuliner,True
+AUD-1477,22,Semarang,Fresh Graduate,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-1478,35,Semarang,Manajer Proyek,high,VIP,streetwear;kuliner;skincare,True
+AUD-1479,25,Semarang,Desainer Grafis,mid,VIP,musik_indie;streetwear;kuliner,True
+AUD-1480,23,Semarang,Barista,high,Presale 1,musik_indie;skincare,True
+AUD-1481,31,Kendal,Wirausaha,high,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-1482,23,Semarang,Mahasiswa Akhir,mid,Presale 1,musik_indie;kopi;streetwear,True
+AUD-1483,17,Semarang,Mahasiswa,mid,Reguler,musik_indie;fotografi;tekno_digital,True
+AUD-1484,21,Semarang,Pekerja Muda,low,Presale 1,musik_indie;streetwear,True
+AUD-1485,18,Semarang,Pelajar SMA/SMK,mid,Presale 1,musik_indie;streetwear,True
+AUD-1486,21,Semarang,Content Creator,high,VIP,kopi;streetwear;kuliner;skincare,True
+AUD-1487,24,Semarang,Barista,mid,Reguler,musik_indie;kopi;streetwear;skincare;tekno_digital,True
+AUD-1488,23,Semarang,Mahasiswa Akhir,high,Presale 1,musik_indie;streetwear;kuliner;skincare,True
+AUD-1489,20,Semarang,Mahasiswa,low,Early Bird,musik_indie;streetwear,True
+AUD-1490,23,Semarang,Desainer Grafis,mid,Presale 1,musik_indie;kopi,True
+AUD-1491,22,Semarang,Content Creator,mid,Reguler,musik_indie;kopi;streetwear;kuliner,True
+AUD-1492,25,Semarang,Barista,mid,Presale 1,musik_indie;kopi;kuliner;skincare;tekno_digital,True
+AUD-1493,31,Semarang,Manajer Proyek,mid,Presale 1,kuliner,True
+AUD-1494,23,Semarang,Pekerja Muda,low,Presale 1,musik_indie;kopi;streetwear;kuliner;tekno_digital,True
+AUD-1495,24,Kendal,Fresh Graduate,low,Presale 1,musik_indie;kopi;tekno_digital,True
+AUD-1496,24,Solo,Desainer Grafis,mid,Reguler,musik_indie;kopi;streetwear,True
+AUD-1497,34,Semarang,Wirausaha,high,Reguler,musik_indie;streetwear;kuliner,True
+AUD-1498,22,Salatiga,Pekerja Muda,mid,Reguler,musik_indie;kopi;skincare;fotografi,True
+AUD-1499,32,Semarang,Karyawan Swasta,mid,Reguler,musik_indie;kopi;kuliner;skincare,True
+AUD-1500,23,Semarang,Fresh Graduate,high,VIP,musik_indie;kopi,True
