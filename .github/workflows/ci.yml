@@ -65,8 +65,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Cek TypeScript
-        run: npx tsc --noEmit
+      - name: Generate tipe Next.js & cek TypeScript
+        run: |
+          npx next typegen
+          npx tsc --noEmit
+
 
       - name: Cek ESLint
         run: npm run lint
