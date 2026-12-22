@@ -4,6 +4,9 @@ import { useCallback, useState } from "react";
 import AudienceCard, {
   type AudienceSummaryResponse,
 } from "@/components/AudienceCard";
+import AgentTraceGate, {
+  type AgentRunResponse,
+} from "@/components/AgentTraceGate";
 
 type StepId = "audiens" | "merek" | "agen" | "dokumen";
 
@@ -40,10 +43,7 @@ const WORKSPACE_STEPS: readonly WorkspaceStep[] = [
     code: "03",
     label: "Agen AI & Approval",
     shortDesc: "Orkestrasi agen, trace & Approval Gate",
-    ready: false,
-    ownerHint: "UI: Kamu · Backend: Anggota 3 · 03_agent_and_assets.sql",
-    integrationNote:
-      "Slot komponen AgentTraceGate.tsx untuk endpoint /api/agent/run, /api/agent/{run_id}, dan /api/agent/{run_id}/approve.",
+    ready: true,
   },
   {
     id: "dokumen",
@@ -69,14 +69,23 @@ export default function SponsyWorkspace() {
   const [activeStep, setActiveStep] = useState<StepId>("audiens");
   const [activeSummary, setActiveSummary] =
     useState<AudienceSummaryResponse | null>(null);
+  const [activeRun, setActiveRun] = useState<AgentRunResponse | null>(null);
   const [resetCounter, setResetCounter] = useState(0);
 
   const handleEventReady = useCallback((data: AudienceSummaryResponse) => {
     setActiveSummary(data);
+    setActiveRun((prev) =>
+      prev && prev.event_id !== data.event.id ? null : prev,
+    );
+  }, []);
+
+  const handleRunReady = useCallback((data: AgentRunResponse) => {
+    setActiveRun(data);
   }, []);
 
   function handleResetEvent() {
     setActiveSummary(null);
+    setActiveRun(null);
     setResetCounter((prev) => prev + 1);
     setActiveStep("audiens");
   }
@@ -117,6 +126,11 @@ export default function SponsyWorkspace() {
                   </strong>{" "}
                   · {formatRupiah(activeSummary.event.target_fund)}
                 </div>
+                {activeRun && (
+                  <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 font-mono text-[11px] font-medium text-sky-800">
+                    run: {activeRun.run_id}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={handleResetEvent}
@@ -187,9 +201,18 @@ export default function SponsyWorkspace() {
         {/* Area Modul Aktif */}
         {activeStep === "audiens" ? (
           <AudienceCard
-            key={resetCounter}
+            key={`audience-${resetCounter}`}
             initialData={activeSummary}
             onEventReady={handleEventReady}
+          />
+        ) : activeStep === "agen" ? (
+          <AgentTraceGate
+            key={`agent-${resetCounter}`}
+            eventId={activeSummary?.event.id ?? null}
+            eventTitle={activeSummary?.event.title ?? null}
+            targetFund={activeSummary?.event.target_fund ?? null}
+            initialRunData={activeRun}
+            onRunReady={handleRunReady}
           />
         ) : (
           <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 sm:p-8">
@@ -207,7 +230,7 @@ export default function SponsyWorkspace() {
               {/* Ringkasan konteks yang akan diteruskan ke modul ini */}
               <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Konteks Acara yang Tersedia
+                  Konteks Acara &amp; Run yang Tersedia
                 </p>
                 {activeSummary ? (
                   <dl className="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -218,7 +241,15 @@ export default function SponsyWorkspace() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-slate-500">Kota &amp; Kapasitas</dt>
+                      <dt className="text-xs text-slate-500">Run ID</dt>
+                      <dd className="break-all font-mono text-xs text-slate-800">
+                        {activeRun?.run_id ?? "Belum dijalankan"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-slate-500">
+                        Kota &amp; Kapasitas
+                      </dt>
                       <dd className="font-medium text-slate-800">
                         {activeSummary.event.city} ·{" "}
                         {activeSummary.audience_summary.total_attendees.toLocaleString(
@@ -244,7 +275,10 @@ export default function SponsyWorkspace() {
                   <p className="mt-1.5 text-sm text-slate-600">
                     Belum ada acara tersimpan di backend. Simpan misi acara di
                     langkah <strong>01 Audiens &amp; Valuasi</strong> terlebih
-                    dahulu agar <code className="rounded bg-slate-200 px-1 py-0.5 font-mono text-xs">event_id</code>{" "}
+                    dahulu agar{" "}
+                    <code className="rounded bg-slate-200 px-1 py-0.5 font-mono text-xs">
+                      event_id
+                    </code>{" "}
                     otomatis diteruskan ke modul ini.
                   </p>
                 )}
