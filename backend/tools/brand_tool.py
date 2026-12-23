@@ -279,7 +279,7 @@ def _save_geo_cache_to_db(
     radius_meters: int,
     category_tag: str,
     places_json: dict[str, Any],
-    source: str = "overpass_live",
+    source: str = "openstreetmap_overpass",
 ) -> None:
     """Simpan snapshot hasil Overpass API ke geo_cache secara best-effort."""
     payload = {
@@ -400,10 +400,10 @@ def _fetch_geo_places(
                     radius_meters=radius_meters,
                     category_tag=cat_slug,
                     places_json=live,
-                    source="overpass_live",
+                    source="openstreetmap_overpass",
                 )
-                entry = {"places_json": live, "source": "overpass_live"}
-                sources_used.append("overpass_live")
+                entry = {"places_json": live, "source": "openstreetmap_overpass"}
+                sources_used.append("openstreetmap_overpass")
 
         # 3. Fallback ke Supabase geo_cache bila Overpass gagal/timeout
         if entry is None:
@@ -804,8 +804,11 @@ def get_brand_matches(
 
     event_id = str(run.get("event_id") or "")
     replan_count = int(run.get("replan_count") or 0)
+    saved_radius = int(run.get("search_radius_meters") or 0)
     effective_radius = (
-        radius_meters if radius_meters is not None else (10000 if replan_count > 0 else 5000)
+        radius_meters
+        if radius_meters is not None
+        else (saved_radius if saved_radius > 0 else (10000 if replan_count > 0 else 5000))
     )
 
     saved_candidates = run.get("candidate_brands")
@@ -817,6 +820,7 @@ def get_brand_matches(
             "status": run.get("status"),
             "replan_count": replan_count,
             "radius_meters": effective_radius,
+            "geo_source": run.get("geo_source"),
             "source": "agent_runs_snapshot",
             "total_matched": len(saved_candidates),
             "candidate_brands": saved_candidates,
