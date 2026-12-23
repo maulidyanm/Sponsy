@@ -42,3 +42,48 @@
 --
 -- TODO Anggota 4: Tulis query DDL (CREATE TABLE & CREATE INDEX) di bawah baris ini.
 -- =====================================================================
+
+-- 1. Tabel proposals
+CREATE TABLE proposals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_id UUID NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+    brand_id UUID NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    bundle_id UUID REFERENCES activation_bundles(id) ON DELETE SET NULL,
+    proposal_pdf_url TEXT,
+    mou_pdf_url TEXT,
+    status VARCHAR(20) NOT NULL DEFAULT 'DRAFT'
+        CHECK (status IN ('DRAFT', 'DISPATCHED', 'ACCEPTED', 'DECLINED')),
+    confirmation_token VARCHAR(64) UNIQUE NOT NULL DEFAULT encode(gen_random_bytes(12), 'hex'),
+    dispatched_at TIMESTAMPTZ,
+    responded_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 2. Tabel mock_inbox
+CREATE TABLE mock_inbox (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    proposal_id UUID NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,
+    brand_id UUID NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    recipient_email VARCHAR(255) NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    body_preview TEXT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'UNREAD'
+        CHECK (status IN ('UNREAD', 'OPENED', 'ACCEPTED', 'DECLINED')),
+    sent_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 3. Tabel coupons
+CREATE TABLE coupons (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    bundle_id UUID NOT NULL REFERENCES activation_bundles(id) ON DELETE CASCADE,
+    brand_id UUID NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    coupon_code VARCHAR(100) UNIQUE NOT NULL,
+    discount_label VARCHAR(255) NOT NULL,
+    max_quota INT NOT NULL CHECK (max_quota > 0),
+    redeemed_count INT NOT NULL DEFAULT 0 CHECK (redeemed_count >= 0 AND redeemed_count <= max_quota),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Index untuk mempercepat pencarian kode kupon
+CREATE INDEX idx_coupons_coupon_code ON coupons(coupon_code);
