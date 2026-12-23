@@ -1,136 +1,380 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import type {
-  ConflictGroup,
-  MatchedBrandCandidate,
-} from "@/components/AgentTraceGate";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Check,
+  Compass,
+  Database,
+  Layers,
+  MapPin,
+  Plus,
+  Radar,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 
-export type GeoSource = "openstreetmap_overpass" | "local_cache_fallback";
+const SponsorMap = dynamic(() => import("@/components/SponsorMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[430px] w-full items-center justify-center rounded-xl border border-[#1E2230] bg-[#0B0D13] text-xs text-[#94A3B8]">
+      Memuat peta interaktif Leaflet...
+    </div>
+  ),
+});
+
+export interface ScoreBreakdown {
+  interest: number;
+  age: number;
+  spending: number;
+  category: number;
+  distance: number;
+}
+
+export interface BrandCandidate {
+  id: string;
+  brand_code: string;
+  name: string;
+  category: string;
+  sub_category: string;
+  city: string;
+  lat: number;
+  lng: number;
+  distance_km: number;
+  budget_min: number;
+  budget_max: number;
+  budget_fit: "cocok" | "bisa_nego" | "di_bawah_tier" | "perlu_cek";
+  matched_tier?: string | null;
+  target_age_min: number;
+  target_age_max: number;
+  target_interests: string[];
+  target_spending_tiers: string[];
+  sandbox_email?: string;
+  is_synthetic?: boolean;
+  fit_score: number;
+  score_breakdown: ScoreBreakdown;
+  osm_verified: boolean;
+  has_conflict: boolean;
+  conflict_with_codes: string[];
+  conflict_sub_category?: string | null;
+  exclusivity_note?: string | null;
+}
+
+export interface ConflictGroup {
+  sub_category: string;
+  category: string;
+  brand_count: number;
+  brand_ids: string[];
+  brand_codes: string[];
+  brand_names: string[];
+  recommended_brand_id: string;
+  recommended_brand_name: string;
+  reason: string;
+}
 
 export interface BrandMatchResponse {
-  run_id?: string;
-  geo_source: GeoSource;
+  run_id: string;
+  event_id?: string | null;
+  status?: string | null;
+  replan_count?: number;
+  city?: string;
+  center_coords?: {
+    lat: number;
+    lng: number;
+    source?: string;
+  };
+  radius_meters: number;
+  brands_source?: string;
+  geo_source?: string | null;
+  source?: string;
+  osm_places_count?: number;
   total_matched: number;
-  candidates: MatchedBrandCandidate[];
+  total_available_in_radius?: number;
+  needs_replan?: boolean;
+  suggested_radius_meters?: number;
+  candidate_brands: BrandCandidate[];
   conflict_groups: ConflictGroup[];
 }
 
 export interface BrandCompareProps {
   /** URL backend FastAPI (default NEXT_PUBLIC_API_URL atau localhost:8000) */
   apiBaseUrl?: string;
-  /** Run ID live dari Modul 03 (null jika agen belum dijalankan di backend) */
+  /** Run ID live dari Modul 03 */
   runId?: string | null;
-  /** Info konteks acara dari Modul 01 */
+  /** Konteks kota & kategori acara dari Modul 01 */
   eventCity?: string | null;
   eventCategories?: string[];
   targetFund?: number | null;
+  /** Koordinat pusat venue dari Modul 01 (fallback Simpang Lima Semarang) */
+  venueLat?: number | null;
+  venueLng?: number | null;
+  venueName?: string | null;
   /** Opsional: data hasil fetch sebelumnya dari SponsyWorkspace */
   initialData?: BrandMatchResponse | null;
   /** Dipanggil saat data live (non-pratinjau) berhasil dimuat */
   onMatchReady?: (data: BrandMatchResponse) => void;
+  /** Dipanggil saat pengguna klik lanjut ke Modul 03 */
+  onNextStep?: () => void;
+  /** Memberi tahu header SponsyWorkspace saat mode pratinjau aktif/nonaktif */
+  onPreviewChange?: (active: boolean) => void;
 }
+
+type SortOption = "fit_desc" | "distance_asc" | "budget_desc";
 
 const DEFAULT_API_BASE = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 ).replace(/\/$/, "");
 
-const MAX_COMPARE_ITEMS = 3;
+const DEFAULT_CENTER_LAT = -6.9932;
+const DEFAULT_CENTER_LNG = 110.4203;
+const DEFAULT_VENUE_NAME = "Kawasan Simpang Lima Semarang";
 
-const GEO_SOURCE_META: Record<
-  GeoSource,
-  { label: string; className: string }
-> = {
-  openstreetmap_overpass: {
-    label: "Live Overpass API",
-    className: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  },
-  local_cache_fallback: {
-    label: "Fallback Cache Lokal",
-    className: "bg-amber-100 text-amber-800 border-amber-200",
-  },
-};
-
-// Angka fit_score sesuai formula deterministik:
-// (0.35 * demografi) + (0.25 * kategori) + (0.20 * anggaran) + (0.20 * radius)
+// Data pratinjau lokal diselaraskan dengan koordinat Simpang Lima & rumus brand_tool.py
 const DEMO_BRAND_MATCH: BrandMatchResponse = {
-  run_id: "demo-match-preview",
+  run_id: "demo-run-001",
+  city: "Semarang",
+  center_coords: {
+    lat: DEFAULT_CENTER_LAT,
+    lng: DEFAULT_CENTER_LNG,
+    source: "event_coordinates",
+  },
+  radius_meters: 10000,
+  replan_count: 1,
+  brands_source: "preview_simulation",
   geo_source: "local_cache_fallback",
+  osm_places_count: 18,
   total_matched: 6,
-  candidates: [
+  total_available_in_radius: 6,
+  needs_replan: false,
+  suggested_radius_meters: 10000,
+  candidate_brands: [
     {
-      brand_id: "uuid-brand-1",
+      id: "uuid-brand-1",
+      brand_code: "BRD-001",
       name: "Kopi Senja Nusantara (Sintetis)",
       category: "F&B",
       sub_category: "kedai_kopi",
+      city: "Semarang",
+      lat: -6.9842,
+      lng: 110.4112,
       distance_km: 1.4,
-      budget_range: [4_000_000, 8_000_000],
+      budget_min: 4_000_000,
+      budget_max: 8_000_000,
+      budget_fit: "cocok",
+      matched_tier: "Activation Partner",
+      target_age_min: 20,
+      target_age_max: 26,
+      target_interests: ["kopi", "musik_indie"],
+      target_spending_tiers: ["mid", "high"],
+      sandbox_email: "brand+kopisenja@sponsy.sandbox",
+      is_synthetic: true,
       fit_score: 88.5,
-      fit_breakdown: { demografi: 92, kategori: 90, anggaran: 85, radius: 84 },
-      reason: "Target usia 20–26 tahun sesuai 72% profil audiens festival musik.",
+      score_breakdown: {
+        interest: 27.0,
+        age: 18.0,
+        spending: 16.0,
+        category: 15.0,
+        distance: 12.5,
+      },
+      osm_verified: true,
+      has_conflict: true,
+      conflict_with_codes: ["BRD-002"],
+      conflict_sub_category: "kedai_kopi",
+      exclusivity_note:
+        "Bersaing pada sub_category 'kedai_kopi' dengan BRD-002.",
     },
     {
-      brand_id: "uuid-brand-3",
+      id: "uuid-brand-3",
+      brand_code: "BRD-003",
       name: "Temu Rasa Kuliner (Sintetis)",
       category: "F&B",
       sub_category: "kuliner_modern",
+      city: "Semarang",
+      lat: -7.0045,
+      lng: 110.4332,
       distance_km: 1.9,
-      budget_range: [8_000_000, 12_500_000],
+      budget_min: 8_000_000,
+      budget_max: 12_500_000,
+      budget_fit: "cocok",
+      matched_tier: "Title Partner",
+      target_age_min: 19,
+      target_age_max: 30,
+      target_interests: ["kuliner", "musik_indie"],
+      target_spending_tiers: ["mid", "high"],
+      sandbox_email: "partnership+temurasa@sponsy.sandbox",
+      is_synthetic: true,
       fit_score: 86.3,
-      fit_breakdown: { demografi: 88, kategori: 90, anggaran: 85, radius: 80 },
-      reason: "Menu sharing cocok untuk pengunjung 21–25 thn di sekitar Simpang Lima.",
+      score_breakdown: {
+        interest: 24.5,
+        age: 18.0,
+        spending: 16.0,
+        category: 15.0,
+        distance: 12.8,
+      },
+      osm_verified: true,
+      has_conflict: false,
+      conflict_with_codes: [],
+      conflict_sub_category: null,
+      exclusivity_note: null,
     },
     {
-      brand_id: "uuid-brand-2",
+      id: "uuid-brand-2",
+      brand_code: "BRD-002",
       name: "Kopi Rindu Kala (Sintetis)",
       category: "F&B",
       sub_category: "kedai_kopi",
+      city: "Semarang",
+      lat: -6.9865,
+      lng: 110.443,
       distance_km: 2.6,
-      budget_range: [3_500_000, 6_000_000],
+      budget_min: 3_500_000,
+      budget_max: 6_000_000,
+      budget_fit: "cocok",
+      matched_tier: "Activation Partner",
+      target_age_min: 18,
+      target_age_max: 25,
+      target_interests: ["kopi", "fotografi"],
+      target_spending_tiers: ["low", "mid"],
+      sandbox_email: "collab+kopirindu@sponsy.sandbox",
+      is_synthetic: true,
       fit_score: 82.0,
-      fit_breakdown: { demografi: 84, kategori: 88, anggaran: 78, radius: 75 },
-      reason: "Aktif mendukung acara komunitas kopi & musik indie Semarang.",
+      score_breakdown: {
+        interest: 25.0,
+        age: 16.0,
+        spending: 14.0,
+        category: 15.0,
+        distance: 12.0,
+      },
+      osm_verified: true,
+      has_conflict: true,
+      conflict_with_codes: ["BRD-001"],
+      conflict_sub_category: "kedai_kopi",
+      exclusivity_note:
+        "Bersaing pada sub_category 'kedai_kopi' dengan BRD-001.",
     },
     {
-      brand_id: "uuid-brand-6",
+      id: "uuid-brand-6",
+      brand_code: "BRD-006",
       name: "GlowNara Skincare (Sintetis)",
       category: "Skincare",
       sub_category: "skincare_lokal",
+      city: "Semarang",
+      lat: -7.0152,
+      lng: 110.402,
       distance_km: 3.2,
-      budget_range: [3_000_000, 6_000_000],
-      fit_score: 76.8,
-      fit_breakdown: { demografi: 82, kategori: 70, anggaran: 75, radius: 78 },
-      reason: "Minat skincare 33,3% pada audiens; cocok untuk booth sampling mini.",
+      budget_min: 3_000_000,
+      budget_max: 6_000_000,
+      budget_fit: "cocok",
+      matched_tier: "Activation Partner",
+      target_age_min: 18,
+      target_age_max: 28,
+      target_interests: ["skincare", "musik_indie"],
+      target_spending_tiers: ["mid", "high"],
+      sandbox_email: "brand+glownara@sponsy.sandbox",
+      is_synthetic: true,
+      fit_score: 70.8,
+      score_breakdown: {
+        interest: 22.0,
+        age: 18.0,
+        spending: 16.0,
+        category: 3.0,
+        distance: 11.8,
+      },
+      osm_verified: false,
+      has_conflict: false,
+      conflict_with_codes: [],
+      conflict_sub_category: null,
+      exclusivity_note: null,
     },
     {
-      brand_id: "uuid-brand-4",
+      id: "uuid-brand-4",
+      brand_code: "BRD-004",
       name: "Surya Denim Lokal (Sintetis)",
       category: "Fesyen",
-      sub_category: "streetwear",
-      distance_km: 5.8,
-      budget_range: [2_000_000, 4_000_000],
-      fit_score: 76.4,
-      fit_breakdown: { demografi: 84, kategori: 76, anggaran: 80, radius: 60 },
-      reason: "Masuk jangkauan perluasan radius 10 km; minat streetwear 43,4%.",
+      sub_category: "streetwear_lokal",
+      city: "Semarang",
+      lat: -7.032,
+      lng: 110.4545,
+      distance_km: 5.7,
+      budget_min: 2_000_000,
+      budget_max: 4_000_000,
+      budget_fit: "cocok",
+      matched_tier: "Community Supporter",
+      target_age_min: 18,
+      target_age_max: 26,
+      target_interests: ["streetwear", "musik_indie"],
+      target_spending_tiers: ["low", "mid"],
+      sandbox_email: "promo+suryadenim@sponsy.sandbox",
+      is_synthetic: true,
+      fit_score: 68.6,
+      score_breakdown: {
+        interest: 21.5,
+        age: 18.0,
+        spending: 14.0,
+        category: 3.0,
+        distance: 12.1,
+      },
+      osm_verified: false,
+      has_conflict: false,
+      conflict_with_codes: [],
+      conflict_sub_category: null,
+      exclusivity_note: null,
     },
     {
-      brand_id: "uuid-brand-5",
+      id: "uuid-brand-5",
+      brand_code: "BRD-005",
       name: "KilasPay Dompet Digital (Sintetis)",
       category: "Fintech",
-      sub_category: "e_wallet",
+      sub_category: "dompet_digital",
+      city: "Semarang",
+      lat: -6.9685,
+      lng: 110.3925,
       distance_km: 4.1,
-      budget_range: [2_000_000, 4_500_000],
-      fit_score: 74.8,
-      fit_breakdown: { demografi: 80, kategori: 72, anggaran: 81, radius: 63 },
-      reason: "Mendukung promo cashback tiket & transaksi QRIS di area tenant.",
+      budget_min: 2_000_000,
+      budget_max: 4_500_000,
+      budget_fit: "cocok",
+      matched_tier: "Community Supporter",
+      target_age_min: 18,
+      target_age_max: 30,
+      target_interests: ["tekno_digital", "kuliner"],
+      target_spending_tiers: ["mid", "high"],
+      sandbox_email: "marketing+kilaspay@sponsy.sandbox",
+      is_synthetic: true,
+      fit_score: 65.4,
+      score_breakdown: {
+        interest: 16.0,
+        age: 17.5,
+        spending: 16.0,
+        category: 3.0,
+        distance: 12.9,
+      },
+      osm_verified: true,
+      has_conflict: false,
+      conflict_with_codes: [],
+      conflict_sub_category: null,
+      exclusivity_note: null,
     },
   ],
   conflict_groups: [
     {
       sub_category: "kedai_kopi",
+      category: "F&B",
+      brand_count: 2,
       brand_ids: ["uuid-brand-1", "uuid-brand-2"],
-      message:
-        "Terdeteksi 2 merek kedai kopi yang bersaing; perlu validasi eksklusivitas.",
+      brand_codes: ["BRD-001", "BRD-002"],
+      brand_names: [
+        "Kopi Senja Nusantara (Sintetis)",
+        "Kopi Rindu Kala (Sintetis)",
+      ],
+      recommended_brand_id: "uuid-brand-1",
+      recommended_brand_name: "Kopi Senja Nusantara (Sintetis)",
+      reason:
+        "Terdeteksi 2 merek pesaing pada sub_category 'kedai_kopi'. Pilih salah satu untuk menjaga eksklusivitas kategori.",
     },
   ],
 };
@@ -143,55 +387,228 @@ function formatRupiah(amount: number): string {
   }).format(amount);
 }
 
+function formatBudgetRangeShort(min: number, max: number): string {
+  const fmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
+  return `Rp${fmt.format(min / 1_000_000)}–${fmt.format(max / 1_000_000)} jt`;
+}
+
+function formatScore(value: number): string {
+  return new Intl.NumberFormat("id-ID", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
+function formatDistance(km: number): string {
+  return `${new Intl.NumberFormat("id-ID", {
+    maximumFractionDigits: 1,
+  }).format(km)} km`;
+}
+
 function formatSubCategory(raw: string): string {
   return raw
     .split("_")
     .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
 }
 
-function clampScore(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Math.max(0, Math.min(100, value));
+function cleanDisplayName(name: string): string {
+  return name.replace(/\s*\(Sintetis\)\s*/gi, "").trim();
 }
 
-function pickDefaultCompareIds(data: BrandMatchResponse): string[] {
-  const firstConflict = data.conflict_groups[0];
-  if (firstConflict && firstConflict.brand_ids.length >= 2) {
-    const picked = [...firstConflict.brand_ids.slice(0, 2)];
-    const extra = data.candidates.find((c) => !picked.includes(c.brand_id));
-    if (extra) picked.push(extra.brand_id);
-    return picked;
+function getGeoBadgeMeta(geoSource: string | null | undefined): {
+  label: string;
+  isLive: boolean;
+} {
+  const raw = (geoSource ?? "").toLowerCase();
+  if (raw.includes("openstreetmap_overpass") || raw.includes("overpass_live")) {
+    return { label: "Live Overpass API", isLive: true };
   }
-  return data.candidates.slice(0, MAX_COMPARE_ITEMS).map((c) => c.brand_id);
+  if (raw.includes("cache")) {
+    return { label: "Fallback Cache Lokal", isLive: false };
+  }
+  if (raw === "brand_directory_only") {
+    return { label: "Direktori Lokal", isLive: false };
+  }
+  return { label: "Menunggu Sumber Geo", isLive: false };
+}
+
+function getBudgetFitBadge(fit: BrandCandidate["budget_fit"]): {
+  label: string;
+  className: string;
+} {
+  if (fit === "cocok") {
+    return {
+      label: "Cocok",
+      className: "bg-[#C3F55B]/15 text-[#C3F55B] ring-1 ring-[#C3F55B]/35",
+    };
+  }
+  if (fit === "bisa_nego") {
+    return {
+      label: "Bisa Nego",
+      className: "bg-[#FBBF24]/15 text-[#FBBF24] ring-1 ring-[#FBBF24]/35",
+    };
+  }
+  if (fit === "di_bawah_tier") {
+    return {
+      label: "Di Bawah Tier",
+      className: "bg-[#FB7185]/15 text-[#FDA4AF] ring-1 ring-[#FB7185]/35",
+    };
+  }
+  return {
+    label: "Perlu Cek",
+    className: "bg-[#1E2230] text-[#CBD5E1]",
+  };
 }
 
 function normalizeMatchResponse(
   raw: Record<string, unknown>,
   fallbackRunId: string,
 ): BrandMatchResponse {
-  const geoSource: GeoSource =
-    raw.geo_source === "openstreetmap_overpass"
-      ? "openstreetmap_overpass"
-      : "local_cache_fallback";
+  const candidatesRaw = Array.isArray(raw.candidate_brands)
+    ? raw.candidate_brands
+    : [];
+  const candidate_brands: BrandCandidate[] = candidatesRaw
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === "object",
+    )
+    .map((item) => {
+      const sb =
+        item.score_breakdown && typeof item.score_breakdown === "object"
+          ? (item.score_breakdown as Record<string, unknown>)
+          : {};
+      const fitRaw = String(item.budget_fit ?? "perlu_cek");
+      const budget_fit: BrandCandidate["budget_fit"] =
+        fitRaw === "cocok" ||
+        fitRaw === "bisa_nego" ||
+        fitRaw === "di_bawah_tier"
+          ? fitRaw
+          : "perlu_cek";
 
-  const candidates = Array.isArray(raw.candidates)
-    ? (raw.candidates as MatchedBrandCandidate[])
+      return {
+        id: String(item.id ?? ""),
+        brand_code: String(item.brand_code ?? ""),
+        name: String(item.name ?? "Merek Tanpa Nama"),
+        category: String(item.category ?? "Lainnya"),
+        sub_category: String(item.sub_category ?? ""),
+        city: String(item.city ?? "Semarang"),
+        lat: typeof item.lat === "number" ? item.lat : DEFAULT_CENTER_LAT,
+        lng: typeof item.lng === "number" ? item.lng : DEFAULT_CENTER_LNG,
+        distance_km:
+          typeof item.distance_km === "number" ? item.distance_km : 0,
+        budget_min: typeof item.budget_min === "number" ? item.budget_min : 0,
+        budget_max: typeof item.budget_max === "number" ? item.budget_max : 0,
+        budget_fit,
+        matched_tier:
+          typeof item.matched_tier === "string" ? item.matched_tier : null,
+        target_age_min:
+          typeof item.target_age_min === "number" ? item.target_age_min : 0,
+        target_age_max:
+          typeof item.target_age_max === "number" ? item.target_age_max : 100,
+        target_interests: Array.isArray(item.target_interests)
+          ? item.target_interests.map(String)
+          : [],
+        target_spending_tiers: Array.isArray(item.target_spending_tiers)
+          ? item.target_spending_tiers.map(String)
+          : [],
+        sandbox_email:
+          typeof item.sandbox_email === "string" ? item.sandbox_email : "",
+        is_synthetic:
+          typeof item.is_synthetic === "boolean" ? item.is_synthetic : true,
+        fit_score: typeof item.fit_score === "number" ? item.fit_score : 0,
+        score_breakdown: {
+          interest: typeof sb.interest === "number" ? sb.interest : 0,
+          age: typeof sb.age === "number" ? sb.age : 0,
+          spending: typeof sb.spending === "number" ? sb.spending : 0,
+          category: typeof sb.category === "number" ? sb.category : 0,
+          distance: typeof sb.distance === "number" ? sb.distance : 0,
+        },
+        osm_verified: Boolean(item.osm_verified),
+        has_conflict: Boolean(item.has_conflict),
+        conflict_with_codes: Array.isArray(item.conflict_with_codes)
+          ? item.conflict_with_codes.map(String)
+          : [],
+        conflict_sub_category:
+          typeof item.conflict_sub_category === "string"
+            ? item.conflict_sub_category
+            : null,
+        exclusivity_note:
+          typeof item.exclusivity_note === "string"
+            ? item.exclusivity_note
+            : null,
+      };
+    })
+    .filter((b) => b.id.length > 0);
+
+  const conflictsRaw = Array.isArray(raw.conflict_groups)
+    ? raw.conflict_groups
     : [];
-  const conflictGroups = Array.isArray(raw.conflict_groups)
-    ? (raw.conflict_groups as ConflictGroup[])
-    : [];
+  const conflict_groups: ConflictGroup[] = conflictsRaw
+    .filter(
+      (g): g is Record<string, unknown> => Boolean(g) && typeof g === "object",
+    )
+    .map((g) => ({
+      sub_category: String(g.sub_category ?? ""),
+      category: String(g.category ?? ""),
+      brand_count: typeof g.brand_count === "number" ? g.brand_count : 0,
+      brand_ids: Array.isArray(g.brand_ids) ? g.brand_ids.map(String) : [],
+      brand_codes: Array.isArray(g.brand_codes)
+        ? g.brand_codes.map(String)
+        : [],
+      brand_names: Array.isArray(g.brand_names)
+        ? g.brand_names.map(String)
+        : [],
+      recommended_brand_id: String(g.recommended_brand_id ?? ""),
+      recommended_brand_name: String(g.recommended_brand_name ?? ""),
+      reason: String(g.reason ?? ""),
+    }));
+
+  const cc =
+    raw.center_coords && typeof raw.center_coords === "object"
+      ? (raw.center_coords as Record<string, unknown>)
+      : null;
 
   return {
-    run_id: typeof raw.run_id === "string" ? raw.run_id : fallbackRunId,
-    geo_source: geoSource,
+    run_id: String(raw.run_id ?? fallbackRunId),
+    event_id: typeof raw.event_id === "string" ? raw.event_id : null,
+    status: typeof raw.status === "string" ? raw.status : null,
+    replan_count: typeof raw.replan_count === "number" ? raw.replan_count : 0,
+    city: typeof raw.city === "string" ? raw.city : undefined,
+    center_coords:
+      cc && typeof cc.lat === "number" && typeof cc.lng === "number"
+        ? {
+            lat: cc.lat,
+            lng: cc.lng,
+            source: typeof cc.source === "string" ? cc.source : undefined,
+          }
+        : undefined,
+    radius_meters:
+      typeof raw.radius_meters === "number" ? raw.radius_meters : 5000,
+    brands_source:
+      typeof raw.brands_source === "string" ? raw.brands_source : undefined,
+    geo_source: typeof raw.geo_source === "string" ? raw.geo_source : null,
+    source: typeof raw.source === "string" ? raw.source : undefined,
+    osm_places_count:
+      typeof raw.osm_places_count === "number"
+        ? raw.osm_places_count
+        : undefined,
     total_matched:
       typeof raw.total_matched === "number"
         ? raw.total_matched
-        : candidates.length,
-    candidates,
-    conflict_groups: conflictGroups,
+        : candidate_brands.length,
+    total_available_in_radius:
+      typeof raw.total_available_in_radius === "number"
+        ? raw.total_available_in_radius
+        : undefined,
+    needs_replan: Boolean(raw.needs_replan),
+    suggested_radius_meters:
+      typeof raw.suggested_radius_meters === "number"
+        ? raw.suggested_radius_meters
+        : undefined,
+    candidate_brands,
+    conflict_groups,
   };
 }
 
@@ -210,47 +627,58 @@ async function parseApiError(res: Response): Promise<string> {
   return `Permintaan gagal (status ${res.status}).`;
 }
 
-type SortKey = "fit_desc" | "distance_asc" | "budget_desc";
-
 export default function BrandCompare({
   apiBaseUrl = DEFAULT_API_BASE,
   runId = null,
   eventCity = null,
   eventCategories = [],
   targetFund = null,
+  venueLat = null,
+  venueLng = null,
+  venueName = null,
   initialData = null,
   onMatchReady,
+  onNextStep,
+  onPreviewChange,
 }: BrandCompareProps) {
   const baseUrl = apiBaseUrl.replace(/\/$/, "");
+  const hasLiveRun = Boolean(runId && !runId.startsWith("demo-"));
 
   const [matchData, setMatchData] = useState<BrandMatchResponse | null>(
     initialData,
   );
   const [isPreview, setIsPreview] = useState(false);
 
-  const [selectedCategory, setSelectedCategory] = useState("ALL");
-  const [conflictOnly, setConflictOnly] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState<SortKey>("fit_desc");
-
-  const [compareIds, setCompareIds] = useState<string[]>(() =>
-    initialData ? pickDefaultCompareIds(initialData) : [],
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    initialData
+      ? initialData.candidate_brands.slice(0, 3).map((b) => b.id)
+      : [],
+  );
+  const [focusedBrandId, setFocusedBrandId] = useState<string | null>(
+    () => initialData?.candidate_brands[0]?.id ?? null,
+  );
+  const [activeRadiusMeters, setActiveRadiusMeters] = useState<5000 | 10000>(
+    () => (initialData && initialData.radius_meters > 5000 ? 10000 : 5000),
   );
 
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [onlyConflict, setOnlyConflict] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<SortOption>("fit_desc");
+
+  const [isLoadingLive, setIsLoadingLive] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const isAutoLoading = Boolean(
-    runId && (!matchData || matchData.run_id !== runId) && !isPreview && !errorMsg,
+    hasLiveRun && !matchData && !isPreview && !errorMsg,
   );
 
-  // Otomatis muat hasil matching saat runId live dari Modul 03 tersedia
   useEffect(() => {
-    if (!runId || (initialData && initialData.run_id === runId)) return;
+    if (!hasLiveRun || initialData || isPreview) return;
     let cancelled = false;
 
-    async function loadMatch() {
+    async function loadLive() {
       try {
         const res = await fetch(
           `${baseUrl}/api/brands/match/${encodeURIComponent(runId!)}`,
@@ -260,8 +688,15 @@ export default function BrandCompare({
         const normalized = normalizeMatchResponse(raw, runId!);
         if (!cancelled) {
           setIsPreview(false);
+          onPreviewChange?.(false);
           setMatchData(normalized);
-          setCompareIds(pickDefaultCompareIds(normalized));
+          setSelectedIds(
+            normalized.candidate_brands.slice(0, 3).map((b) => b.id),
+          );
+          setFocusedBrandId(normalized.candidate_brands[0]?.id ?? null);
+          setActiveRadiusMeters(
+            normalized.radius_meters > 5000 ? 10000 : 5000,
+          );
           setErrorMsg(null);
           onMatchReady?.(normalized);
         }
@@ -270,782 +705,1064 @@ export default function BrandCompare({
           setErrorMsg(
             err instanceof Error
               ? err.message
-              : "Gagal memuat data pencocokan merek dari /api/brands/match.",
+              : "Gagal memuat kandidat merek dari /api/brands/match.",
           );
         }
       }
     }
 
-    void loadMatch();
+    void loadLive();
     return () => {
       cancelled = true;
     };
-  }, [baseUrl, initialData, onMatchReady, runId]);
-
-  const conflictBrandIdSet = useMemo(() => {
-    const ids = new Set<string>();
-    for (const group of matchData?.conflict_groups ?? []) {
-      for (const id of group.brand_ids) {
-        ids.add(id);
-      }
-    }
-    return ids;
-  }, [matchData?.conflict_groups]);
-
-  const brandNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const candidate of matchData?.candidates ?? []) {
-      map.set(candidate.brand_id, candidate.name);
-    }
-    return map;
-  }, [matchData?.candidates]);
-
-  const categories = useMemo(() => {
-    const unique = new Set<string>();
-    for (const candidate of matchData?.candidates ?? []) {
-      unique.add(candidate.category);
-    }
-    return Array.from(unique);
-  }, [matchData?.candidates]);
-
-  const filteredCandidates = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = (matchData?.candidates ?? []).filter((candidate) => {
-      if (selectedCategory !== "ALL" && candidate.category !== selectedCategory) {
-        return false;
-      }
-      if (conflictOnly && !conflictBrandIdSet.has(candidate.brand_id)) {
-        return false;
-      }
-      if (q) {
-        const haystack =
-          `${candidate.name} ${candidate.category} ${candidate.sub_category} ${candidate.reason}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
-    });
-
-    return [...list].sort((a, b) => {
-      if (sortBy === "distance_asc") return a.distance_km - b.distance_km;
-      if (sortBy === "budget_desc") return b.budget_range[1] - a.budget_range[1];
-      return b.fit_score - a.fit_score;
-    });
   }, [
-    conflictBrandIdSet,
-    conflictOnly,
-    matchData?.candidates,
-    searchQuery,
-    selectedCategory,
-    sortBy,
+    baseUrl,
+    hasLiveRun,
+    initialData,
+    isPreview,
+    onMatchReady,
+    onPreviewChange,
+    runId,
   ]);
 
-  const comparedBrands = useMemo(() => {
-    if (!matchData) return [];
-    const byId = new Map(matchData.candidates.map((c) => [c.brand_id, c]));
-    return compareIds
-      .map((id) => byId.get(id))
-      .filter((item): item is MatchedBrandCandidate => Boolean(item));
-  }, [compareIds, matchData]);
-
-  const avgFitScore = useMemo(() => {
-    const list = matchData?.candidates ?? [];
-    if (list.length === 0) return 0;
-    const total = list.reduce((sum, item) => sum + item.fit_score, 0);
-    return Math.round((total / list.length) * 10) / 10;
-  }, [matchData?.candidates]);
-
-  const totalMaxBudget = useMemo(() => {
-    return (matchData?.candidates ?? []).reduce(
-      (sum, item) => sum + item.budget_range[1],
-      0,
+  const handleOpenPreview = useCallback(() => {
+    setErrorMsg(null);
+    setStatusMsg(
+      "Menampilkan pratinjau 6 merek sintetis di sekitar Simpang Lima Semarang (termasuk bentrok kedai_kopi).",
     );
-  }, [matchData?.candidates]);
-
-  const bestBreakdown = useMemo(() => {
-    if (comparedBrands.length === 0) return null;
-    return {
-      demografi: Math.max(...comparedBrands.map((b) => b.fit_breakdown.demografi)),
-      kategori: Math.max(...comparedBrands.map((b) => b.fit_breakdown.kategori)),
-      anggaran: Math.max(...comparedBrands.map((b) => b.fit_breakdown.anggaran)),
-      radius: Math.max(...comparedBrands.map((b) => b.fit_breakdown.radius)),
-      fit_score: Math.max(...comparedBrands.map((b) => b.fit_score)),
-      distance_km: Math.min(...comparedBrands.map((b) => b.distance_km)),
-      budget_max: Math.max(...comparedBrands.map((b) => b.budget_range[1])),
-    };
-  }, [comparedBrands]);
-
-  const effectiveTargetFund = targetFund ?? 25_000_000;
-  const budgetCoveragePct =
-    effectiveTargetFund > 0
-      ? Math.round((totalMaxBudget / effectiveTargetFund) * 1000) / 10
-      : 0;
+    setIsPreview(true);
+    onPreviewChange?.(true);
+    setMatchData(DEMO_BRAND_MATCH);
+    setCategoryFilter("ALL");
+    setOnlyConflict(false);
+    setSearchQuery("");
+    setSortBy("fit_desc");
+    setSelectedIds(["uuid-brand-1", "uuid-brand-3", "uuid-brand-2"]);
+    setFocusedBrandId("uuid-brand-1");
+    setActiveRadiusMeters(10000);
+  }, [onPreviewChange]);
 
   async function handleRefreshLive() {
-    if (!runId) {
+    if (!hasLiveRun) {
       setErrorMsg(
-        "Jalankan agen di tab 03 Agen AI & Approval terlebih dahulu untuk mendapatkan run_id live.",
+        "Belum ada run_id live dari Modul 03. Jalankan agen AI terlebih dahulu atau gunakan Pratinjau Demo.",
       );
       return;
     }
 
     setErrorMsg(null);
     setStatusMsg(null);
-    setIsRefreshing(true);
+    setIsLoadingLive(true);
     try {
       const res = await fetch(
-        `${baseUrl}/api/brands/match/${encodeURIComponent(runId)}`,
+        `${baseUrl}/api/brands/match/${encodeURIComponent(runId!)}?radius_meters=${activeRadiusMeters}&refresh=true`,
       );
       if (!res.ok) throw new Error(await parseApiError(res));
       const raw = (await res.json()) as Record<string, unknown>;
-      const normalized = normalizeMatchResponse(raw, runId);
+      const normalized = normalizeMatchResponse(raw, runId!);
       setIsPreview(false);
+      onPreviewChange?.(false);
       setMatchData(normalized);
-      setCompareIds(pickDefaultCompareIds(normalized));
-      setSelectedCategory("ALL");
-      setConflictOnly(false);
+      setSelectedIds(normalized.candidate_brands.slice(0, 3).map((b) => b.id));
+      setFocusedBrandId(normalized.candidate_brands[0]?.id ?? null);
       setStatusMsg(
-        `Berhasil memuat ${normalized.candidates.length} kandidat merek dari backend.`,
+        `Berhasil memuat ${normalized.candidate_brands.length} kandidat dari /api/brands/match (radius ${activeRadiusMeters / 1000} km).`,
       );
       onMatchReady?.(normalized);
     } catch (err) {
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : "Gagal menghubungi endpoint /api/brands/match.",
+          : "Gagal memuat kandidat live dari backend Modul 02.",
       );
     } finally {
-      setIsRefreshing(false);
+      setIsLoadingLive(false);
     }
   }
 
-  function handleOpenPreview() {
+  function handleToggleCompare(brandId: string) {
     setErrorMsg(null);
-    setIsPreview(true);
-    setMatchData(DEMO_BRAND_MATCH);
-    setCompareIds(pickDefaultCompareIds(DEMO_BRAND_MATCH));
-    setSelectedCategory("ALL");
-    setConflictOnly(false);
-    setSearchQuery("");
-    setSortBy("fit_desc");
-    setStatusMsg(
-      "Menampilkan 6 profil merek sintetis di Semarang (simulasi lokal, belum terhubung ke backend Anggota 2).",
-    );
-  }
-
-  function toggleCompare(brandId: string) {
-    setCompareIds((prev) => {
+    setSelectedIds((prev) => {
       if (prev.includes(brandId)) {
         return prev.filter((id) => id !== brandId);
       }
-      if (prev.length >= MAX_COMPARE_ITEMS) {
+      if (prev.length >= 3) {
         setStatusMsg(
-          `Maksimal ${MAX_COMPARE_ITEMS} merek dapat dibandingkan berdampingan. Hapus salah satu dulu untuk mengganti.`,
+          "Maksimal 3 merek dapat dibandingkan berdampingan sekaligus. Hapus salah satu dulu.",
         );
         return prev;
       }
       return [...prev, brandId];
     });
+    setFocusedBrandId(brandId);
   }
 
-  const geoMeta = matchData ? GEO_SOURCE_META[matchData.geo_source] : null;
+  function handleReviewConflicts() {
+    setCategoryFilter("ALL");
+    setOnlyConflict(true);
+    setSearchQuery("");
+    const firstConflict = matchData?.conflict_groups[0];
+    if (firstConflict && firstConflict.brand_ids.length > 0) {
+      setSelectedIds((prev) => {
+        const merged = Array.from(
+          new Set([...firstConflict.brand_ids, ...prev]),
+        ).slice(0, 3);
+        return merged;
+      });
+      setFocusedBrandId(firstConflict.brand_ids[0]);
+    }
+  }
+
+  const handleSelectMapBrand = useCallback((brandId: string) => {
+    setFocusedBrandId(brandId);
+  }, []);
+
+  const categoryOptions = useMemo(() => {
+    const set = new Set<string>(eventCategories);
+    for (const brand of matchData?.candidate_brands ?? []) {
+      set.add(brand.category);
+    }
+    return ["ALL", ...Array.from(set)];
+  }, [eventCategories, matchData]);
+
+  const filteredBrands = useMemo(() => {
+    const list = matchData?.candidate_brands ?? [];
+    const q = searchQuery.trim().toLowerCase();
+
+    const filtered = list.filter((brand) => {
+      if (categoryFilter !== "ALL" && brand.category !== categoryFilter) {
+        return false;
+      }
+      if (onlyConflict && !brand.has_conflict) return false;
+      if (q) {
+        const haystack =
+          `${brand.name} ${brand.brand_code} ${brand.category} ${brand.sub_category}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const sorted = [...filtered];
+    sorted.sort((a, b) => {
+      if (sortBy === "distance_asc") return a.distance_km - b.distance_km;
+      if (sortBy === "budget_desc") return b.budget_max - a.budget_max;
+      return b.fit_score - a.fit_score;
+    });
+    return sorted;
+  }, [categoryFilter, matchData, onlyConflict, searchQuery, sortBy]);
+
+  const comparedBrands = useMemo(() => {
+    if (!matchData) return [];
+    const byId = new Map(matchData.candidate_brands.map((b) => [b.id, b]));
+    return selectedIds
+      .map((id) => byId.get(id))
+      .filter((b): b is BrandCandidate => Boolean(b));
+  }, [matchData, selectedIds]);
+
+  const totalCandidates = matchData?.candidate_brands.length ?? 0;
+  const avgFitScore = useMemo(() => {
+    if (!matchData || matchData.candidate_brands.length === 0) return 0;
+    const sum = matchData.candidate_brands.reduce(
+      (acc, b) => acc + b.fit_score,
+      0,
+    );
+    return Math.round((sum / matchData.candidate_brands.length) * 10) / 10;
+  }, [matchData]);
+
+  const totalMaxBudget = useMemo(() => {
+    if (!matchData) return 0;
+    return matchData.candidate_brands.reduce((acc, b) => acc + b.budget_max, 0);
+  }, [matchData]);
+
+  const effectiveTargetFund = targetFund ?? 25_000_000;
+  const budgetCoveragePct =
+    effectiveTargetFund > 0
+      ? Math.round((totalMaxBudget / effectiveTargetFund) * 100)
+      : 0;
+
+  const conflictGroupCount = matchData?.conflict_groups.length ?? 0;
+  const primaryConflict = matchData?.conflict_groups[0] ?? null;
+
+  const in5kmCount = useMemo(
+    () =>
+      (matchData?.candidate_brands ?? []).filter((b) => b.distance_km <= 5)
+        .length,
+    [matchData],
+  );
+  const in10kmCount = useMemo(
+    () =>
+      (matchData?.candidate_brands ?? []).filter((b) => b.distance_km <= 10)
+        .length,
+    [matchData],
+  );
+
+  const centerLat =
+    matchData?.center_coords?.lat ?? venueLat ?? DEFAULT_CENTER_LAT;
+  const centerLng =
+    matchData?.center_coords?.lng ?? venueLng ?? DEFAULT_CENTER_LNG;
+  const displayVenue =
+    venueName ??
+    (eventCity || matchData?.city
+      ? `Kawasan Simpang Lima ${eventCity ?? matchData?.city}`
+      : DEFAULT_VENUE_NAME);
+
+  const geoBadge = getGeoBadgeMeta(matchData?.geo_source);
+
+  // Hitung nilai terbaik per baris untuk highlight Acid Lime pada matriks 02C
+  const bestValues = useMemo(() => {
+    if (comparedBrands.length === 0) return null;
+    return {
+      fit_score: Math.max(...comparedBrands.map((b) => b.fit_score)),
+      interest: Math.max(
+        ...comparedBrands.map((b) => b.score_breakdown.interest),
+      ),
+      age: Math.max(...comparedBrands.map((b) => b.score_breakdown.age)),
+      spending: Math.max(
+        ...comparedBrands.map((b) => b.score_breakdown.spending),
+      ),
+      category: Math.max(
+        ...comparedBrands.map((b) => b.score_breakdown.category),
+      ),
+      distanceScore: Math.max(
+        ...comparedBrands.map((b) => b.score_breakdown.distance),
+      ),
+      distanceKm: Math.min(...comparedBrands.map((b) => b.distance_km)),
+      budgetMax: Math.max(...comparedBrands.map((b) => b.budget_max)),
+    };
+  }, [comparedBrands]);
 
   return (
-    <section className="w-full rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-sm sm:p-6">
-      {/* Header Modul */}
-      <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold tracking-tight text-slate-900">
-              Merek &amp; Lokasi
-            </h2>
-            {isPreview && (
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
-                Mode Pratinjau
-              </span>
-            )}
-            {geoMeta && (
-              <span
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${geoMeta.className}`}
-              >
-                {geoMeta.label}
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-sm text-slate-500">
-            Bandingkan kecocokan sponsor (fit_score), sebaran jarak dari venue,
-            dan deteksi bentrok eksklusivitas sub-kategori.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleOpenPreview}
-            className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            Lihat Pratinjau Demo
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleRefreshLive()}
-            disabled={!runId || isRefreshing}
-            title={
-              runId
-                ? `Panggil GET /api/brands/match/${runId}`
-                : "Jalankan agen di tab 03 untuk mendapatkan run_id live"
-            }
-            className="rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isRefreshing ? "Memuat..." : "Muat Data Live"}
-          </button>
-        </div>
-      </div>
-
-      {/* Info Konteks Singkat */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <span>
-            Kota:{" "}
-            <strong className="text-slate-900">
-              {eventCity ?? "Semarang (Pratinjau)"}
-            </strong>
-          </span>
-          <span>
-            Kategori sasaran:{" "}
-            <strong className="text-slate-900">
-              {eventCategories.length > 0
-                ? eventCategories.join(", ")
-                : "F&B, Gaya Hidup"}
-            </strong>
-          </span>
-          <span className="font-mono text-[11px]">
-            run_id: {runId ?? "belum dijalankan"}
-          </span>
-        </div>
-        <span className="font-mono text-[11px] text-slate-500">
-          Fit = 0.35·Demo + 0.25·Kat + 0.20·Ang + 0.20·Rad
-        </span>
-      </div>
-
-      {/* Notifikasi Status / Error */}
+    <section className="flex flex-col gap-4">
+      {/* Notifikasi Error / Status */}
       {errorMsg && (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="flex items-start gap-2.5 rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/10 px-4 py-3 text-xs text-[#FECDD3]"
         >
-          {errorMsg}
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#FB7185]" />
+          <span>{errorMsg}</span>
         </div>
       )}
       {statusMsg && !errorMsg && (
-        <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          {statusMsg}
-        </div>
-      )}
-      {isAutoLoading && (
-        <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-          Memuat kandidat merek dari{" "}
-          <code className="font-mono text-xs">
-            /api/brands/match/{runId}
-          </code>
-          ...
-        </div>
-      )}
-
-      {/* Empty State */}
-      {!matchData && !isAutoLoading && (
-        <div className="mt-5 rounded-xl border border-dashed border-slate-300 p-6 text-center">
-          <p className="text-sm font-medium text-slate-800">
-            Belum ada hasil pencocokan merek untuk ditampilkan.
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Klik <strong>Lihat Pratinjau Demo</strong> untuk melihat simulasi 6
-            merek sintetis Semarang beserta tabel perbandingan berdampingan.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C3F55B]/30 bg-[#C3F55B]/10 px-4 py-2.5 text-xs text-[#E5FBB3]">
+          <span className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 shrink-0 text-[#C3F55B]" />
+            <span>{statusMsg}</span>
+          </span>
+          {isPreview && (
+            <span className="rounded-full bg-[#C3F55B]/20 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#C3F55B]">
+              Mode Pratinjau
+            </span>
+          )}
         </div>
       )}
 
-      {/* Konten Utama */}
-      {matchData && (
-        <div className="mt-5 space-y-6">
-          {/* KPI Ringkas */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Total Kandidat Cocok
-              </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
-                {matchData.total_matched}
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                Profil B2B sintetis
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Rata-Rata Fit Score
-              </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-sky-700">
-                {avgFitScore.toLocaleString("id-ID", {
-                  maximumFractionDigits: 1,
-                })}
-                <span className="text-xs font-normal text-slate-500">/100</span>
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                Bobot deterministik
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Potensi Anggaran Maks.
-              </p>
-              <p className="mt-1 text-lg font-bold tabular-nums text-slate-900 sm:text-xl">
-                {formatRupiah(totalMaxBudget)}
-              </p>
-              <p className="mt-0.5 text-[11px] font-medium tabular-nums text-emerald-700">
-                {budgetCoveragePct.toLocaleString("id-ID", {
-                  maximumFractionDigits: 1,
-                })}
-                % dari target dana
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Grup Bentrok Eksklusivitas
-              </p>
-              <p
-                className={`mt-1 text-2xl font-bold tabular-nums ${
-                  matchData.conflict_groups.length > 0
-                    ? "text-rose-700"
-                    : "text-emerald-700"
-                }`}
-              >
-                {matchData.conflict_groups.length}
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {matchData.conflict_groups.length > 0
-                  ? "Perlu validasi panitia"
-                  : "Bebas bentrok sub-kategori"}
-              </p>
-            </div>
+      {/* Top 4-Column Bento KPI Strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="sponsy-card flex flex-col justify-between rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#94A3B8]">
+              Total Kandidat Cocok
+            </span>
+            <Layers className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
           </div>
+          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[34px]">
+            {matchData ? totalCandidates : "—"}
+          </p>
+          <p className="mt-2 text-[11px] text-[#94A3B8]">
+            {matchData
+              ? `Profil B2B sintetis · ${in5kmCount} dalam 5 km`
+              : "Siap membaca Direktori Merek"}
+          </p>
+        </div>
 
-          {/* Peringatan Konflik Sub-Kategori */}
-          {matchData.conflict_groups.length > 0 && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+        <div className="sponsy-card flex flex-col justify-between rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#94A3B8]">
+              Rata-Rata Fit Score
+            </span>
+            <Compass className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
+          </div>
+          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[34px]">
+            {matchData ? (
+              <>
+                {formatScore(avgFitScore)}
+                <span className="ml-1 font-mono text-sm font-medium text-[#94A3B8]">
+                  /100
+                </span>
+              </>
+            ) : (
+              "—"
+            )}
+          </p>
+          <p className="mt-2 text-[11px] text-[#94A3B8]">
+            Bobot deterministik (30/20/20/15/15)
+          </p>
+        </div>
+
+        <div className="sponsy-card-cobalt flex flex-col justify-between rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#CBD5E1]">
+              Potensi Anggaran Maks.
+            </span>
+            {matchData && (
+              <span className="rounded-full bg-[#C3F55B] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#090A0F]">
+                {budgetCoveragePct}% target
+              </span>
+            )}
+          </div>
+          <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[30px]">
+            {matchData ? formatRupiah(totalMaxBudget) : "—"}
+          </p>
+          <p className="mt-2 text-[11px] text-[#CBD5E1]">
+            {matchData
+              ? `Akumulasi plafon ${totalCandidates} merek terverifikasi`
+              : "Dari plafon anggaran kandidat"}
+          </p>
+        </div>
+
+        <div className="sponsy-card flex flex-col justify-between rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#94A3B8]">
+              Grup Bentrok Eksklusivitas
+            </span>
+            <AlertTriangle
+              className={`h-4 w-4 ${conflictGroupCount > 0 ? "text-[#FB7185]" : "text-[#64748B]"}`}
+              aria-hidden="true"
+            />
+          </div>
+          <p
+            className={`mt-3 text-3xl font-bold tracking-tight tabular-nums sm:text-[34px] ${
+              conflictGroupCount > 0 ? "text-[#FB7185]" : "text-[#F8FAFC]"
+            }`}
+          >
+            {matchData ? conflictGroupCount : "—"}
+          </p>
+          <p className="mt-2 text-[11px] text-[#94A3B8]">
+            {primaryConflict ? (
+              <>
+                Sub-kategori{" "}
+                <code className="rounded bg-[#FB7185]/15 px-1 py-0.5 font-mono text-[10px] text-[#FDA4AF]">
+                  {primaryConflict.sub_category}
+                </code>
+              </>
+            ) : (
+              "Tidak ada konflik sub-kategori"
+            )}
+          </p>
+        </div>
+      </div>
+
+      {/* Empty State bila belum ada run live atau pratinjau */}
+      {!matchData && !isAutoLoading && (
+        <div className="sponsy-card flex flex-col items-center justify-center rounded-2xl border-dashed border-[#272D40] px-6 py-12 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2563EB]/15 text-[#60A5FA] ring-1 ring-[#3B82F6]/30">
+            <Radar className="h-5 w-5" />
+          </div>
+          <h2 className="mt-4 text-base font-semibold text-[#F8FAFC]">
+            Live Map &amp; Direktori Merek Siap Dimuat
+          </h2>
+          <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-[#94A3B8]">
+            Aktifkan <strong className="text-[#F8FAFC]">Pratinjau Demo</strong>{" "}
+            untuk mengeksplorasi peta interaktif Simpang Lima Semarang, cincin
+            radius <span className="font-mono text-[#60A5FA]">5 km</span> /{" "}
+            <span className="font-mono text-[#FBBF24]">10 km</span>, dan deteksi
+            konflik <span className="font-mono text-[#FDA4AF]">kedai_kopi</span>{" "}
+            sambil menunggu <code className="font-mono">run_id</code> live dari
+            Modul 03.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleOpenPreview}
+              className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2.5 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
             >
-              <p className="font-semibold">
-                Deteksi Bentrok Eksklusivitas (sub_category)
-              </p>
-              <ul className="mt-1.5 space-y-1">
-                {matchData.conflict_groups.map((group) => {
-                  const names = group.brand_ids
-                    .map((id) => brandNameById.get(id) ?? id)
-                    .join(" vs ");
-                  return (
-                    <li key={group.sub_category}>
-                      <span className="rounded bg-rose-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold">
-                        {group.sub_category}
-                      </span>{" "}
-                      <strong className="font-semibold">{names}</strong> —{" "}
-                      {group.message}
-                    </li>
-                  );
-                })}
-              </ul>
+              <span>Pratinjau Demo &amp; Live Map</span>
+              <ArrowUpRight className="h-4 w-4" strokeWidth={2.25} />
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleRefreshLive()}
+              disabled={isLoadingLive}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#272D40] bg-[#151822] px-4 py-2.5 text-xs font-semibold text-[#E2E8F0] transition hover:border-[#475569] hover:bg-[#1E2230] disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${isLoadingLive ? "animate-spin" : ""}`}
+              />
+              <span>Muat Live API</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isAutoLoading && (
+        <div className="sponsy-card flex items-center gap-3 rounded-2xl px-5 py-4 text-xs text-[#93C5FD]">
+          <RefreshCw className="h-4 w-4 animate-spin" />
+          <span>
+            Memuat kandidat merek dari{" "}
+            <code className="font-mono">/api/brands/match/{runId}</code>...
+          </span>
+        </div>
+      )}
+
+      {/* Main Content */}
+      {matchData && (
+        <>
+          {/* Coral-Rose Conflict Banner */}
+          {primaryConflict && (
+            <div className="flex flex-col gap-3 rounded-2xl border border-[#FB7185]/45 bg-[#FB7185]/[0.07] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5 text-xs text-[#FFE4E6]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FB7185]" />
+                <p>
+                  <strong className="font-semibold text-[#FDA4AF]">
+                    Bentrok Eksklusivitas:{" "}
+                    <code className="rounded bg-[#FB7185]/15 px-1.5 py-0.5 font-mono text-[11px] text-[#FDA4AF]">
+                      {primaryConflict.sub_category}
+                    </code>
+                  </strong>{" "}
+                  —{" "}
+                  {primaryConflict.brand_names
+                    .map(cleanDisplayName)
+                    .join(" vs ")}{" "}
+                  perlu validasi panitia sebelum pengiriman.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleReviewConflicts}
+                className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-[#FB7185]/50 bg-[#090A0F]/60 px-3.5 py-1.5 text-[11px] font-semibold text-[#FDA4AF] transition hover:bg-[#FB7185]/15"
+              >
+                <span>Tinjau Pasangan Bentrok</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
             </div>
           )}
 
-          {/* Tabel Perbandingan Berdampingan */}
-          {comparedBrands.length >= 2 && bestBreakdown && (
-            <div className="rounded-2xl border border-sky-200 bg-sky-50/40 p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Perbandingan Berdampingan ({comparedBrands.length}/
-                    {MAX_COMPARE_ITEMS} merek)
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Nilai tertinggi di tiap kriteria ditandai warna hijau.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCompareIds([])}
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
-                >
-                  Kosongkan Pilihan
-                </button>
+          {/* Filter & Search Toolbar */}
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {categoryOptions.map((cat) => {
+                const active = !onlyConflict && categoryFilter === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setOnlyConflict(false);
+                      setCategoryFilter(cat);
+                    }}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                      active
+                        ? "border-[#C3F55B] bg-[#C3F55B] font-bold text-[#090A0F]"
+                        : "border-[#1E2230] bg-[#101218] text-[#CBD5E1] hover:border-[#334155]"
+                    }`}
+                  >
+                    {cat === "ALL" ? "Semua" : cat}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                aria-pressed={onlyConflict}
+                onClick={() => setOnlyConflict((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                  onlyConflict
+                    ? "border-[#FB7185] bg-[#FB7185]/20 text-[#FFE4E6]"
+                    : "border-[#FB7185]/40 bg-[#FB7185]/[0.06] text-[#FDA4AF] hover:bg-[#FB7185]/15"
+                }`}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#FB7185]" />
+                <span>Hanya Konflik</span>
+              </button>
+
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-medium ${
+                  geoBadge.isLive
+                    ? "border-[#C3F55B]/40 bg-[#C3F55B]/10 text-[#C3F55B]"
+                    : "border-[#FBBF24]/40 bg-[#FBBF24]/10 text-[#FBBF24]"
+                }`}
+              >
+                <Database className="h-3 w-3" aria-hidden="true" />
+                <span>{geoBadge.label}</span>
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 sm:w-56 sm:flex-none">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari merek atau sub-kategori..."
+                  className="w-full rounded-xl border border-[#1E2230] bg-[#101218] py-1.5 pl-8 pr-3 text-xs text-[#F8FAFC] outline-none transition placeholder:text-[#64748B] focus:border-[#3B82F6]"
+                />
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                <table className="w-full min-w-[600px] text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-slate-700">
-                    <tr>
-                      <th className="w-40 px-3.5 py-2.5 font-semibold">
-                        Kriteria
-                      </th>
-                      {comparedBrands.map((brand) => (
-                        <th key={brand.brand_id} className="px-3.5 py-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <p className="font-semibold text-slate-900">
-                                {brand.name}
-                              </p>
-                              <p className="font-normal text-slate-500">
-                                {brand.category} ·{" "}
-                                {formatSubCategory(brand.sub_category)}
-                              </p>
+              <select
+                aria-label="Urutkan kandidat merek"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                className="rounded-xl border border-[#1E2230] bg-[#101218] px-3 py-1.5 text-xs font-medium text-[#E2E8F0] outline-none transition focus:border-[#3B82F6]"
+              >
+                <option value="fit_desc">Fit Score Tertinggi</option>
+                <option value="distance_asc">Jarak Terdekat</option>
+                <option value="budget_desc">Anggaran Tertinggi</option>
+              </select>
+
+              <button
+                type="button"
+                onClick={() => void handleRefreshLive()}
+                disabled={isLoadingLive}
+                title="Muat ulang data dari backend"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#272D40] bg-[#151822] px-3 py-1.5 text-xs font-medium text-[#CBD5E1] transition hover:border-[#475569] hover:text-[#F8FAFC] disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isLoadingLive ? "animate-spin" : ""}`}
+                />
+                <span className="hidden sm:inline">Live</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Asymmetric 2-Column Hero Workspace: 02A Live Map + 02B Candidate List */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* LEFT — 02A Peta Sebaran Sponsor (Live Map) */}
+            <div className="sponsy-card flex flex-col gap-3 rounded-2xl p-4 sm:p-5 lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
+                  <span className="font-mono text-xs font-bold text-[#3B82F6]">
+                    02A
+                  </span>
+                  <span>Peta Sebaran Sponsor (Live Map)</span>
+                </h2>
+                <span className="flex items-center gap-1.5 font-mono text-[11px] text-[#94A3B8]">
+                  <MapPin className="h-3.5 w-3.5 text-[#60A5FA]" />
+                  <span>
+                    {displayVenue} ({centerLat.toFixed(4)},{" "}
+                    {centerLng.toFixed(4)})
+                  </span>
+                </span>
+              </div>
+
+              <div className="relative isolate z-0 overflow-hidden rounded-xl">
+                <SponsorMap
+                  centerLat={centerLat}
+                  centerLng={centerLng}
+                  venueName={displayVenue}
+                  activeRadiusMeters={activeRadiusMeters}
+                  brands={filteredBrands}
+                  conflictGroups={matchData.conflict_groups}
+                  selectedIds={selectedIds}
+                  focusedBrandId={focusedBrandId}
+                  onSelectBrand={handleSelectMapBrand}
+                />
+
+                {/* Floating Radius Toggle Pill (Top-Right) */}
+                <div className="absolute right-3 top-3 z-[400] flex items-center rounded-full border border-[#272D40] bg-[#090A0F]/90 p-1 backdrop-blur-md">
+                  <button
+                    type="button"
+                    aria-pressed={activeRadiusMeters === 5000}
+                    onClick={() => setActiveRadiusMeters(5000)}
+                    className={`rounded-full px-3 py-1 font-mono text-[11px] font-semibold transition ${
+                      activeRadiusMeters === 5000
+                        ? "bg-[#2563EB] text-white"
+                        : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                    }`}
+                  >
+                    5 km ({in5kmCount})
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={activeRadiusMeters === 10000}
+                    onClick={() => setActiveRadiusMeters(10000)}
+                    className={`rounded-full px-3 py-1 font-mono text-[11px] font-semibold transition ${
+                      activeRadiusMeters === 10000
+                        ? "bg-[#2563EB] text-white"
+                        : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                    }`}
+                  >
+                    10 km ({in10kmCount})
+                  </button>
+                </div>
+
+                {/* Floating Legend Strip (Bottom-Left) */}
+                <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-3 rounded-full border border-[#272D40] bg-[#090A0F]/90 px-3.5 py-1.5 text-[10px] font-medium text-[#CBD5E1] backdrop-blur-md">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full border-2 border-[#2563EB] bg-[#F8FAFC]" />
+                    Venue
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#C3F55B]" />
+                    Terpilih
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#3B82F6]" />
+                    Standar
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#FB7185]" />
+                    Konflik
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* RIGHT — 02B Daftar Kandidat */}
+            <div className="sponsy-card flex flex-col gap-3 rounded-2xl p-4 sm:p-5 lg:col-span-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
+                  <span className="font-mono text-xs font-bold text-[#3B82F6]">
+                    02B
+                  </span>
+                  <span>Daftar Kandidat</span>
+                </h2>
+                <span className="font-mono text-[11px] text-[#94A3B8]">
+                  {filteredBrands.length}/{totalCandidates} merek ·{" "}
+                  <span className="text-[#C3F55B]">
+                    {selectedIds.length}/3 dibandingkan
+                  </span>
+                </span>
+              </div>
+
+              {filteredBrands.length === 0 ? (
+                <div className="flex h-[430px] flex-col items-center justify-center rounded-xl border border-dashed border-[#272D40] px-4 text-center">
+                  <p className="text-xs font-medium text-[#CBD5E1]">
+                    Tidak ada kandidat yang cocok dengan filter saat ini.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategoryFilter("ALL");
+                      setOnlyConflict(false);
+                      setSearchQuery("");
+                    }}
+                    className="mt-3 rounded-full border border-[#272D40] bg-[#151822] px-3 py-1.5 text-[11px] font-medium text-[#60A5FA] hover:border-[#3B82F6]"
+                  >
+                    Reset Filter
+                  </button>
+                </div>
+              ) : (
+                <div className="flex max-h-[430px] flex-col gap-2.5 overflow-y-auto pr-1">
+                  {filteredBrands.map((brand) => {
+                    const isSelected = selectedIds.includes(brand.id);
+                    const isFocused = brand.id === focusedBrandId;
+                    const outside5km = brand.distance_km > 5;
+
+                    return (
+                      <article
+                        key={brand.id}
+                        onClick={() => setFocusedBrandId(brand.id)}
+                        className={`cursor-pointer rounded-xl border p-3.5 transition ${
+                          isFocused
+                            ? "border-[#3B82F6]/70 bg-[#151A28] shadow-[0_0_20px_-10px_rgba(59,130,246,0.9)]"
+                            : isSelected
+                              ? "border-[#2A334A] bg-[#131620] hover:border-[#3B82F6]/50"
+                              : "border-[#1E2230] bg-[#0B0D13] hover:border-[#2E3548]"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="truncate text-[13px] font-semibold text-[#F8FAFC]">
+                                {cleanDisplayName(brand.name)}
+                              </h3>
+                              {brand.has_conflict && (
+                                <span className="rounded-full bg-[#FB7185]/15 px-2 py-0.5 text-[10px] font-semibold text-[#FDA4AF] ring-1 ring-[#FB7185]/35">
+                                  Konflik
+                                </span>
+                              )}
+                              {outside5km && (
+                                <span className="rounded-full bg-[#FBBF24]/15 px-2 py-0.5 font-mono text-[10px] font-medium text-[#FBBF24] ring-1 ring-[#FBBF24]/30">
+                                  Radius 10 km
+                                </span>
+                              )}
                             </div>
+                            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#94A3B8]">
+                              <span>{brand.category}</span>
+                              <span className="text-[#475569]">·</span>
+                              <span>{formatSubCategory(brand.sub_category)}</span>
+                              <span className="text-[#475569]">·</span>
+                              <span className="font-mono tabular-nums text-[#CBD5E1]">
+                                {formatDistance(brand.distance_km)}
+                              </span>
+                              <span className="text-[#475569]">·</span>
+                              <span className="font-mono tabular-nums text-[#E2E8F0]">
+                                {formatBudgetRangeShort(
+                                  brand.budget_min,
+                                  brand.budget_max,
+                                )}
+                              </span>
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-2">
+                            <div className="text-right">
+                              <span className="block font-mono text-xs font-bold tabular-nums text-[#F8FAFC]">
+                                Fit {formatScore(brand.fit_score)}
+                              </span>
+                            </div>
+
                             <button
                               type="button"
-                              aria-label={`Hapus ${brand.name} dari perbandingan`}
-                              onClick={() => toggleCompare(brand.brand_id)}
-                              className="rounded px-1.5 py-0.5 text-[11px] text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleCompare(brand.id);
+                              }}
+                              aria-label={
+                                isSelected
+                                  ? `Hapus ${brand.name} dari perbandingan`
+                                  : `Tambahkan ${brand.name} ke perbandingan`
+                              }
+                              className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
+                                isSelected && isFocused
+                                  ? "sponsy-glow-btn bg-[#C3F55B] text-[#090A0F] hover:bg-[#D4F982]"
+                                  : isSelected
+                                    ? "bg-[#F8FAFC] text-[#090A0F] hover:bg-[#E2E8F0]"
+                                    : "border border-[#272D40] bg-[#151822] text-[#CBD5E1] hover:border-[#60A5FA] hover:text-[#F8FAFC]"
+                              }`}
                             >
-                              ×
+                              {isSelected ? (
+                                <ArrowUpRight
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={2.5}
+                                />
+                              ) : (
+                                <Plus className="h-3.5 w-3.5" />
+                              )}
                             </button>
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5 flex items-center justify-between gap-2">
+                          <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#1E2230]">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                isSelected
+                                  ? isFocused
+                                    ? "bg-gradient-to-r from-[#2563EB] to-[#C3F55B]"
+                                    : "bg-[#3B82F6]"
+                                  : "bg-[#334155]"
+                              }`}
+                              style={{
+                                width: `${Math.min(100, brand.fit_score)}%`,
+                              }}
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleCompare(brand.id);
+                            }}
+                            className={`shrink-0 text-[10px] font-medium transition ${
+                              isSelected
+                                ? "inline-flex items-center gap-1 text-[#93C5FD]"
+                                : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                            }`}
+                          >
+                            {isSelected ? (
+                              <>
+                                <Check className="h-3 w-3" />
+                                Sedang Dibandingkan
+                              </>
+                            ) : (
+                              "+ Bandingkan"
+                            )}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* BOTTOM FULL-WIDTH — 02C Perbandingan Berdampingan (maks. 3 merek) */}
+          <div className="sponsy-card rounded-2xl p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2230] pb-3.5">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
+                <span className="font-mono text-xs font-bold text-[#3B82F6]">
+                  02C
+                </span>
+                <span>
+                  Perbandingan Berdampingan ({comparedBrands.length}/3 Merek)
+                </span>
+              </h2>
+              <span className="font-mono text-[11px] text-[#94A3B8]">
+                Nilai terbaik tiap baris disorot{" "}
+                <span className="text-[#C3F55B]">Acid Lime</span>
+              </span>
+            </div>
+
+            {comparedBrands.length === 0 || !bestValues ? (
+              <p className="py-8 text-center text-xs text-[#94A3B8]">
+                Pilih minimal 1 kandidat merek (maksimal 3) di panel{" "}
+                <span className="font-mono text-[#60A5FA]">02B</span> untuk
+                membandingkan rincian skor deterministiknya.
+              </p>
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#1E2230] text-[11px] text-[#94A3B8]">
+                      <th className="w-56 py-3 pr-4 font-medium">
+                        Parameter Penilaian
+                      </th>
+                      {comparedBrands.map((brand) => (
+                        <th key={brand.id} className="px-4 py-3 font-semibold">
+                          <div className="flex items-center gap-1.5 text-[#F8FAFC]">
+                            <span
+                              className={`h-2 w-2 rounded-full ${
+                                brand.has_conflict
+                                  ? "bg-[#FB7185]"
+                                  : "bg-[#C3F55B]"
+                              }`}
+                            />
+                            <span>{cleanDisplayName(brand.name)}</span>
+                            <span className="font-mono text-[11px] font-medium text-[#94A3B8]">
+                              ({formatScore(brand.fit_score)})
+                            </span>
                           </div>
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#1E2230]/80">
                     <tr>
-                      <td className="px-3.5 py-2.5 font-medium text-slate-600">
+                      <td className="py-3 pr-4 font-medium text-[#CBD5E1]">
                         Fit Score Total
                       </td>
-                      {comparedBrands.map((b) => (
-                        <td
-                          key={b.brand_id}
-                          className={`px-3.5 py-2.5 text-sm font-bold tabular-nums ${
-                            b.fit_score === bestBreakdown.fit_score
-                              ? "text-emerald-700"
-                              : "text-slate-900"
-                          }`}
-                        >
-                          {b.fit_score.toLocaleString("id-ID", {
-                            maximumFractionDigits: 1,
-                          })}
-                        </td>
-                      ))}
+                      {comparedBrands.map((brand) => {
+                        const isBest = brand.fit_score === bestValues.fit_score;
+                        return (
+                          <td
+                            key={brand.id}
+                            className={`px-4 py-3 font-mono text-sm font-bold tabular-nums ${
+                              isBest ? "text-[#C3F55B]" : "text-[#F8FAFC]"
+                            }`}
+                          >
+                            {formatScore(brand.fit_score)}
+                          </td>
+                        );
+                      })}
                     </tr>
+
                     <tr>
-                      <td className="px-3.5 py-2 font-medium text-slate-600">
-                        Demografi (35%)
+                      <td className="py-2.5 pr-4 text-[#94A3B8]">
+                        Minat Audiens{" "}
+                        <span className="font-mono text-[10px]">(maks 30)</span>
                       </td>
-                      {comparedBrands.map((b) => (
-                        <td
-                          key={b.brand_id}
-                          className={`px-3.5 py-2 tabular-nums ${
-                            b.fit_breakdown.demografi === bestBreakdown.demografi
-                              ? "font-semibold text-emerald-700"
-                              : "text-slate-700"
-                          }`}
-                        >
-                          {b.fit_breakdown.demografi}
-                        </td>
-                      ))}
+                      {comparedBrands.map((brand) => {
+                        const val = brand.score_breakdown.interest;
+                        return (
+                          <td
+                            key={brand.id}
+                            className={`px-4 py-2.5 font-mono tabular-nums ${
+                              val === bestValues.interest
+                                ? "font-semibold text-[#C3F55B]"
+                                : "text-[#E2E8F0]"
+                            }`}
+                          >
+                            {formatScore(val)}
+                          </td>
+                        );
+                      })}
                     </tr>
+
                     <tr>
-                      <td className="px-3.5 py-2 font-medium text-slate-600">
-                        Kategori (25%)
+                      <td className="py-2.5 pr-4 text-[#94A3B8]">
+                        Rentang Usia{" "}
+                        <span className="font-mono text-[10px]">(maks 20)</span>
                       </td>
-                      {comparedBrands.map((b) => (
-                        <td
-                          key={b.brand_id}
-                          className={`px-3.5 py-2 tabular-nums ${
-                            b.fit_breakdown.kategori === bestBreakdown.kategori
-                              ? "font-semibold text-emerald-700"
-                              : "text-slate-700"
-                          }`}
-                        >
-                          {b.fit_breakdown.kategori}
-                        </td>
-                      ))}
+                      {comparedBrands.map((brand) => {
+                        const val = brand.score_breakdown.age;
+                        return (
+                          <td
+                            key={brand.id}
+                            className={`px-4 py-2.5 font-mono tabular-nums ${
+                              val === bestValues.age
+                                ? "font-semibold text-[#C3F55B]"
+                                : "text-[#E2E8F0]"
+                            }`}
+                          >
+                            {formatScore(val)}
+                          </td>
+                        );
+                      })}
                     </tr>
+
                     <tr>
-                      <td className="px-3.5 py-2 font-medium text-slate-600">
-                        Anggaran (20%)
+                      <td className="py-2.5 pr-4 text-[#94A3B8]">
+                        Daya Beli / Spending{" "}
+                        <span className="font-mono text-[10px]">(maks 20)</span>
                       </td>
-                      {comparedBrands.map((b) => (
-                        <td
-                          key={b.brand_id}
-                          className={`px-3.5 py-2 tabular-nums ${
-                            b.fit_breakdown.anggaran === bestBreakdown.anggaran
-                              ? "font-semibold text-emerald-700"
-                              : "text-slate-700"
-                          }`}
-                        >
-                          {b.fit_breakdown.anggaran}
-                        </td>
-                      ))}
+                      {comparedBrands.map((brand) => {
+                        const val = brand.score_breakdown.spending;
+                        return (
+                          <td
+                            key={brand.id}
+                            className={`px-4 py-2.5 font-mono tabular-nums ${
+                              val === bestValues.spending
+                                ? "font-semibold text-[#C3F55B]"
+                                : "text-[#E2E8F0]"
+                            }`}
+                          >
+                            {formatScore(val)}
+                          </td>
+                        );
+                      })}
                     </tr>
+
                     <tr>
-                      <td className="px-3.5 py-2 font-medium text-slate-600">
-                        Radius (20%)
+                      <td className="py-2.5 pr-4 text-[#94A3B8]">
+                        Kesesuaian Kategori{" "}
+                        <span className="font-mono text-[10px]">(maks 15)</span>
                       </td>
-                      {comparedBrands.map((b) => (
-                        <td
-                          key={b.brand_id}
-                          className={`px-3.5 py-2 tabular-nums ${
-                            b.fit_breakdown.radius === bestBreakdown.radius
-                              ? "font-semibold text-emerald-700"
-                              : "text-slate-700"
-                          }`}
-                        >
-                          {b.fit_breakdown.radius}
-                        </td>
-                      ))}
+                      {comparedBrands.map((brand) => {
+                        const val = brand.score_breakdown.category;
+                        return (
+                          <td
+                            key={brand.id}
+                            className={`px-4 py-2.5 font-mono tabular-nums ${
+                              val === bestValues.category
+                                ? "font-semibold text-[#C3F55B]"
+                                : "text-[#E2E8F0]"
+                            }`}
+                          >
+                            {formatScore(val)}
+                          </td>
+                        );
+                      })}
                     </tr>
+
                     <tr>
-                      <td className="px-3.5 py-2 font-medium text-slate-600">
+                      <td className="py-2.5 pr-4 text-[#94A3B8]">
+                        Kedekatan Jarak / Radius{" "}
+                        <span className="font-mono text-[10px]">(maks 15)</span>
+                      </td>
+                      {comparedBrands.map((brand) => {
+                        const val = brand.score_breakdown.distance;
+                        return (
+                          <td
+                            key={brand.id}
+                            className={`px-4 py-2.5 font-mono tabular-nums ${
+                              val === bestValues.distanceScore
+                                ? "font-semibold text-[#C3F55B]"
+                                : "text-[#E2E8F0]"
+                            }`}
+                          >
+                            {formatScore(val)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    <tr>
+                      <td className="py-2.5 pr-4 text-[#94A3B8]">
                         Jarak ke Venue
                       </td>
-                      {comparedBrands.map((b) => (
+                      {comparedBrands.map((brand) => (
                         <td
-                          key={b.brand_id}
-                          className={`px-3.5 py-2 tabular-nums ${
-                            b.distance_km === bestBreakdown.distance_km
-                              ? "font-semibold text-emerald-700"
-                              : "text-slate-700"
+                          key={brand.id}
+                          className={`px-4 py-2.5 font-mono tabular-nums ${
+                            brand.distance_km === bestValues.distanceKm
+                              ? "font-semibold text-[#C3F55B]"
+                              : "text-[#E2E8F0]"
                           }`}
                         >
-                          {b.distance_km.toLocaleString("id-ID")} km
+                          {formatDistance(brand.distance_km)}
                         </td>
                       ))}
                     </tr>
+
                     <tr>
-                      <td className="px-3.5 py-2 font-medium text-slate-600">
+                      <td className="py-2.5 pr-4 text-[#94A3B8]">
                         Rentang Anggaran
                       </td>
-                      {comparedBrands.map((b) => (
+                      {comparedBrands.map((brand) => (
                         <td
-                          key={b.brand_id}
-                          className={`px-3.5 py-2 tabular-nums ${
-                            b.budget_range[1] === bestBreakdown.budget_max
-                              ? "font-semibold text-emerald-700"
-                              : "text-slate-700"
+                          key={brand.id}
+                          className={`px-4 py-2.5 font-mono tabular-nums ${
+                            brand.budget_max === bestValues.budgetMax
+                              ? "font-semibold text-[#C3F55B]"
+                              : "text-[#E2E8F0]"
                           }`}
                         >
-                          {formatRupiah(b.budget_range[0])} –{" "}
-                          {formatRupiah(b.budget_range[1])}
+                          {formatBudgetRangeShort(
+                            brand.budget_min,
+                            brand.budget_max,
+                          )}
                         </td>
                       ))}
                     </tr>
+
                     <tr>
-                      <td className="px-3.5 py-2 font-medium text-slate-600">
-                        Status Eksklusivitas
+                      <td className="py-2.5 pr-4 text-[#94A3B8]">
+                        Kecocokan Budget (Tier)
                       </td>
-                      {comparedBrands.map((b) => {
-                        const conflicted = conflictBrandIdSet.has(b.brand_id);
+                      {comparedBrands.map((brand) => {
+                        const badge = getBudgetFitBadge(brand.budget_fit);
                         return (
-                          <td key={b.brand_id} className="px-3.5 py-2">
+                          <td key={brand.id} className="px-4 py-2.5">
                             <span
-                              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                conflicted
-                                  ? "bg-rose-100 text-rose-800"
-                                  : "bg-emerald-100 text-emerald-800"
-                              }`}
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${badge.className}`}
                             >
-                              {conflicted ? "Bentrok sub-kategori" : "Aman"}
+                              {badge.label}
+                              {brand.matched_tier
+                                ? ` · ${brand.matched_tier.split(" ")[0]}`
+                                : ""}
                             </span>
                           </td>
                         );
                       })}
                     </tr>
+
+                    <tr>
+                      <td className="py-3 pr-4 text-[#94A3B8]">
+                        Status Eksklusivitas
+                      </td>
+                      {comparedBrands.map((brand) => (
+                        <td key={brand.id} className="px-4 py-3">
+                          {brand.has_conflict ? (
+                            <span className="inline-flex items-center rounded-full border border-[#FB7185]/45 bg-[#FB7185]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#FDA4AF]">
+                              Bentrok
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full bg-[#C3F55B] px-2.5 py-0.5 text-[10px] font-bold text-[#090A0F]">
+                              Aman
+                            </span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
                   </tbody>
                 </table>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Filter & Sorting */}
-          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                aria-pressed={selectedCategory === "ALL"}
-                onClick={() => setSelectedCategory("ALL")}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  selectedCategory === "ALL"
-                    ? "border-sky-600 bg-sky-600 text-white"
-                    : "border-slate-300 bg-white text-slate-700 hover:border-sky-400"
-                }`}
-              >
-                Semua
-              </button>
-              {categories.map((cat) => (
+            {onNextStep && (
+              <div className="mt-4 flex items-center justify-end border-t border-[#1E2230] pt-3.5">
                 <button
-                  key={cat}
                   type="button"
-                  aria-pressed={selectedCategory === cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                    selectedCategory === cat
-                      ? "border-sky-600 bg-sky-600 text-white"
-                      : "border-slate-300 bg-white text-slate-700 hover:border-sky-400"
-                  }`}
+                  onClick={onNextStep}
+                  className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-4 py-2 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
                 >
-                  {cat}
+                  <TrendingUp className="h-3.5 w-3.5" />
+                  <span>Lanjut ke 03/ Agen AI &amp; Approval</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.5} />
                 </button>
-              ))}
-              <button
-                type="button"
-                aria-pressed={conflictOnly}
-                onClick={() => setConflictOnly((prev) => !prev)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  conflictOnly
-                    ? "border-rose-600 bg-rose-600 text-white"
-                    : "border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
-                }`}
-              >
-                Hanya Konflik
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari nama atau sub-kategori..."
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 sm:w-52"
-              />
-              <select
-                aria-label="Urutkan kandidat merek"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortKey)}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
-              >
-                <option value="fit_desc">Fit Score Tertinggi</option>
-                <option value="distance_asc">Jarak Terdekat</option>
-                <option value="budget_desc">Anggaran Maks. Tertinggi</option>
-              </select>
-            </div>
+              </div>
+            )}
           </div>
-
-          {/* Grid Kartu Kandidat Merek */}
-          {filteredCandidates.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">
-              Tidak ada merek yang cocok dengan filter saat ini.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {filteredCandidates.map((candidate) => {
-                const isCompared = compareIds.includes(candidate.brand_id);
-                const isConflicted = conflictBrandIdSet.has(candidate.brand_id);
-
-                return (
-                  <article
-                    key={candidate.brand_id}
-                    className={`flex flex-col rounded-2xl border p-4 transition ${
-                      isCompared
-                        ? "border-sky-400 bg-sky-50/25 ring-1 ring-sky-100"
-                        : isConflicted
-                          ? "border-rose-200 bg-white"
-                          : "border-slate-200 bg-white"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <h4 className="text-sm font-semibold text-slate-900">
-                            {candidate.name}
-                          </h4>
-                          {isConflicted && (
-                            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
-                              Konflik
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {candidate.category} ·{" "}
-                          {formatSubCategory(candidate.sub_category)} ·{" "}
-                          <span className="tabular-nums">
-                            {candidate.distance_km.toLocaleString("id-ID")} km
-                          </span>
-                        </p>
-                      </div>
-
-                      <div className="shrink-0 rounded-xl bg-slate-900 px-2.5 py-1.5 text-center text-white">
-                        <p className="text-[10px] font-medium uppercase tracking-wide text-slate-300">
-                          Fit
-                        </p>
-                        <p className="text-sm font-bold leading-none tabular-nums">
-                          {candidate.fit_score.toLocaleString("id-ID", {
-                            maximumFractionDigits: 1,
-                          })}
-                        </p>
-                      </div>
-                    </div>
-
-                    <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
-                      {candidate.reason}
-                    </p>
-
-                    <div className="mt-3 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
-                      <span className="text-slate-500">Rentang Anggaran</span>
-                      <span className="font-semibold tabular-nums text-slate-900">
-                        {formatRupiah(candidate.budget_range[0])} –{" "}
-                        {formatRupiah(candidate.budget_range[1])}
-                      </span>
-                    </div>
-
-                    {/* Rincian Fit Breakdown */}
-                    <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[11px]">
-                      {(
-                        [
-                          ["Demografi (35%)", candidate.fit_breakdown.demografi, "bg-sky-500"],
-                          ["Kategori (25%)", candidate.fit_breakdown.kategori, "bg-emerald-500"],
-                          ["Anggaran (20%)", candidate.fit_breakdown.anggaran, "bg-amber-500"],
-                          ["Radius (20%)", candidate.fit_breakdown.radius, "bg-indigo-500"],
-                        ] as const
-                      ).map(([label, score, barColor]) => (
-                        <div key={label}>
-                          <div className="mb-0.5 flex justify-between text-slate-600">
-                            <span>{label}</span>
-                            <span className="font-semibold tabular-nums text-slate-900">
-                              {score}
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className={`h-full rounded-full ${barColor}`}
-                              style={{ width: `${clampScore(score)}%` }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                      <span className="font-mono text-[10px] text-slate-400">
-                        {candidate.brand_id}
-                      </span>
-                      <button
-                        type="button"
-                        aria-pressed={isCompared}
-                        onClick={() => toggleCompare(candidate.brand_id)}
-                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                          isCompared
-                            ? "border-sky-600 bg-sky-600 text-white"
-                            : "border-slate-300 bg-white text-slate-700 hover:border-sky-400 hover:text-sky-700"
-                        }`}
-                      >
-                        {isCompared ? "Sedang Dibandingkan" : "+ Bandingkan"}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        </>
       )}
     </section>
   );
