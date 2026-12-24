@@ -65,6 +65,9 @@ export interface HitlCandidate {
   conflict_sub_category: string | null;
   recommended: boolean;
   sandbox_email: string;
+  awareness_value?: number;
+  conversion_value?: number;
+  asset_value?: number;
 }
 
 export interface ApprovedShortlistPayload {
@@ -83,20 +86,105 @@ export interface AgentTraceGateProps {
   eventName?: string | null;
   eventCity?: string | null;
   targetFund?: number | null;
+  onRunCreated?: (runId: string) => void;
   onApproved?: (payload: ApprovedShortlistPayload) => void;
   onNextStep?: () => void;
   onPreviewChange?: (active: boolean) => void;
+}
+
+interface LiveRunMeta {
+  replanCount: number;
+  initialRadiusKm: number;
+  finalRadiusKm: number;
+  totalCandidates: number;
+  avgCpa: number | null;
+  exclMult: number;
+}
+
+interface LiveAgentLog {
+  id?: string;
+  step_order?: number;
+  phase?: string;
+  tool_name?: string | null;
+  status?: string;
+  message?: string;
+  metadata_json?: Record<string, unknown>;
+  created_at?: string;
+}
+
+interface LiveAgentBundle {
+  id?: string;
+  brand_id: string;
+  brand_name?: string;
+  brand_code?: string;
+  tier_name: string;
+  package_price: number;
+  is_exclusive?: boolean;
+  include_coupon?: boolean;
+  has_conflict?: boolean;
+  fit_score?: number;
+}
+
+interface LiveAgentRunResponse {
+  run_id?: string;
+  status?: string;
+  run?: {
+    id?: string;
+    status?: string;
+    replan_count?: number;
+    search_radius_meters?: number;
+    audience_summary?: { total_attendees?: number };
+    valuation_result?: {
+      applied_pricing?: {
+        exclusivity_multiplier?: number;
+        avg_cpa?: number;
+      };
+      tiers?: Array<{
+        tier_name?: string;
+        awareness_value?: number;
+        conversion_value?: number;
+        asset_value?: number;
+      }>;
+    };
+    candidate_brands?: Array<{
+      id: string;
+      brand_code?: string;
+      name?: string;
+      category?: string;
+      sub_category?: string;
+      fit_score?: number;
+      distance_km?: number;
+      budget_min?: number;
+      budget_max?: number;
+      has_conflict?: boolean;
+      conflict_sub_category?: string | null;
+      sandbox_email?: string;
+    }>;
+    conflict_groups?: Array<{
+      sub_category?: string;
+      recommended_brand_id?: string;
+    }>;
+  };
+  logs?: LiveAgentLog[];
+  bundles?: LiveAgentBundle[];
 }
 
 const DEFAULT_API_BASE = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 ).replace(/\/$/, "");
 
-// Sesuaikan path ini dengan Swagger UI (http://localhost:8000/docs) bila berbeda
 const AGENT_API_PATHS = {
   run: "/api/agent/run",
-  approve: (runId: string) =>
-    `/api/agent/runs/${encodeURIComponent(runId)}/approve`,
+  approve: (runId: string) => `/api/agent/${encodeURIComponent(runId)}/approve`,
+};
+
+const DEMO_META: LiveRunMeta = {
+  replanCount: 1,
+  initialRadiusKm: 5,
+  finalRadiusKm: 10,
+  totalCandidates: 6,
+  avgCpa: 11_000,
+  exclMult: 1.25,
 };
 
 const DEMO_CANDIDATES: HitlCandidate[] = [
@@ -112,6 +200,9 @@ const DEMO_CANDIDATES: HitlCandidate[] = [
     budget_max: 12_500_000,
     matched_tier: "Title Partner",
     base_deal: 10_192_500,
+    awareness_value: 2_362_500,
+    conversion_value: 1_980_000,
+    asset_value: 5_850_000,
     has_conflict: false,
     conflict_sub_category: null,
     recommended: true,
@@ -129,6 +220,9 @@ const DEMO_CANDIDATES: HitlCandidate[] = [
     budget_max: 8_000_000,
     matched_tier: "Activation Partner",
     base_deal: 5_250_000,
+    awareness_value: 1_050_000,
+    conversion_value: 1_050_000,
+    asset_value: 3_150_000,
     has_conflict: true,
     conflict_sub_category: "kedai_kopi",
     recommended: true,
@@ -146,6 +240,9 @@ const DEMO_CANDIDATES: HitlCandidate[] = [
     budget_max: 6_000_000,
     matched_tier: "Activation Partner",
     base_deal: 4_500_000,
+    awareness_value: 950_000,
+    conversion_value: 900_000,
+    asset_value: 2_650_000,
     has_conflict: true,
     conflict_sub_category: "kedai_kopi",
     recommended: false,
@@ -163,6 +260,9 @@ const DEMO_CANDIDATES: HitlCandidate[] = [
     budget_max: 6_000_000,
     matched_tier: "Activation Partner",
     base_deal: 4_800_000,
+    awareness_value: 1_000_000,
+    conversion_value: 1_000_000,
+    asset_value: 2_800_000,
     has_conflict: false,
     conflict_sub_category: null,
     recommended: true,
@@ -180,6 +280,9 @@ const DEMO_CANDIDATES: HitlCandidate[] = [
     budget_max: 4_000_000,
     matched_tier: "Community Supporter",
     base_deal: 2_700_000,
+    awareness_value: 600_000,
+    conversion_value: 600_000,
+    asset_value: 1_500_000,
     has_conflict: false,
     conflict_sub_category: null,
     recommended: true,
@@ -197,6 +300,9 @@ const DEMO_CANDIDATES: HitlCandidate[] = [
     budget_max: 4_500_000,
     matched_tier: "Community Supporter",
     base_deal: 2_700_000,
+    awareness_value: 600_000,
+    conversion_value: 600_000,
+    asset_value: 1_500_000,
     has_conflict: false,
     conflict_sub_category: null,
     recommended: true,
@@ -370,7 +476,7 @@ function getNodeStyles(status: AgentNodeStatus): {
     return {
       card: "border-[#FBBF24]/45 bg-[#14151E]",
       badge: "bg-[#FBBF24]/15 text-[#FBBF24] ring-1 ring-[#FBBF24]/35",
-      badgeText: "Replan 1x",
+      badgeText: "Replan",
       dot: "bg-[#FBBF24]",
     };
   }
@@ -421,12 +527,234 @@ function getTraceLevelBadge(level: AgentTraceEntry["level"]): string {
 
 function getDealForCandidate(
   candidate: HitlCandidate,
+  includeCoupon: boolean,
   includeExclusivity: boolean,
+  exclMult = 1.25,
 ): number {
-  if (includeExclusivity && candidate.matched_tier === "Title Partner") {
-    return Math.round(candidate.base_deal * 1.25);
+  const hasBreakdown =
+    candidate.awareness_value !== undefined &&
+    candidate.asset_value !== undefined &&
+    candidate.conversion_value !== undefined;
+
+  const baseSum = hasBreakdown
+    ? (candidate.awareness_value ?? 0) +
+      (candidate.asset_value ?? 0) +
+      (includeCoupon ? (candidate.conversion_value ?? 0) : 0)
+    : candidate.base_deal;
+
+  return includeExclusivity ? Math.round(baseSum * exclMult) : baseSum;
+}
+
+function mapLivePhaseToNodeCode(log: LiveAgentLog): string {
+  const phase = (log.phase || "").toUpperCase();
+  const tool = log.tool_name || "";
+  if (phase === "REPLAN") return "03";
+  if (phase === "HUMAN_GATE" || phase === "DISPATCH" || phase === "DONE") {
+    return "06";
   }
-  return candidate.base_deal;
+  if (tool === "query_audience_db" || tool === "calculate_sponsorship_tiers") {
+    return "01";
+  }
+  if (tool === "search_brand_directory") return "02";
+  if (
+    tool === "generate_activation_bundle" ||
+    tool === "compile_proposal_and_mou"
+  ) {
+    return "05";
+  }
+  return "01";
+}
+
+function mapLiveResponseToGateState(data: LiveAgentRunResponse): {
+  nodes: AgentPipelineNode[];
+  trace: AgentTraceEntry[];
+  candidates: HitlCandidate[];
+  meta: LiveRunMeta;
+  runStatus: string;
+} {
+  const run = data.run || {};
+  const replanCount = run.replan_count ?? 0;
+  const finalRadiusMeters = run.search_radius_meters ?? 5000;
+  const radiusKm = Math.round((finalRadiusMeters / 1000) * 10) / 10;
+  const attendees = run.audience_summary?.total_attendees ?? 0;
+  const conflictGroups = run.conflict_groups ?? [];
+  const rawBundles = data.bundles ?? [];
+  const exclMult =
+    run.valuation_result?.applied_pricing?.exclusivity_multiplier ?? 1.25;
+  const avgCpa = run.valuation_result?.applied_pricing?.avg_cpa ?? null;
+
+  const searchLogs = (data.logs ?? []).filter(
+    (log) =>
+      log.tool_name === "search_brand_directory" &&
+      typeof log.metadata_json?.radius_meters === "number",
+  );
+  const firstRadiusMeters =
+    (searchLogs[0]?.metadata_json?.radius_meters as number | undefined) ??
+    (replanCount === 0 ? finalRadiusMeters : 5000);
+  const initialRadiusKm = Math.round((firstRadiusMeters / 1000) * 10) / 10;
+
+  const tierMap = new Map(
+    (run.valuation_result?.tiers ?? []).map((t) => [t.tier_name, t]),
+  );
+  const recommendedIds = new Set(
+    conflictGroups
+      .map((g) => g.recommended_brand_id)
+      .filter(Boolean) as string[],
+  );
+  const candidateMap = new Map(
+    (run.candidate_brands ?? []).map((c) => [c.id, c]),
+  );
+
+  const candidates: HitlCandidate[] = rawBundles.map((b) => {
+    const c = candidateMap.get(b.brand_id);
+    const hasConflict = Boolean(c?.has_conflict ?? b.has_conflict);
+    const matchedTier = tierMap.get(b.tier_name);
+    const breakdownSum =
+      (matchedTier?.awareness_value ?? 0) +
+      (matchedTier?.asset_value ?? 0) +
+      (matchedTier?.conversion_value ?? 0);
+    const baseDeal =
+      breakdownSum > 0
+        ? breakdownSum
+        : b.is_exclusive
+          ? Math.round(b.package_price / exclMult)
+          : b.package_price;
+
+    return {
+      id: b.brand_id,
+      brand_code: c?.brand_code || b.brand_code || "BRD",
+      name: c?.name || b.brand_name || b.brand_id,
+      category: c?.category || "-",
+      sub_category: c?.sub_category || "-",
+      fit_score: c?.fit_score ?? b.fit_score ?? 0,
+      distance_km: c?.distance_km ?? 0,
+      budget_min: c?.budget_min ?? 0,
+      budget_max: c?.budget_max ?? 0,
+      matched_tier: (b.tier_name ||
+        "Community Supporter") as HitlCandidate["matched_tier"],
+      base_deal: baseDeal,
+      awareness_value: matchedTier?.awareness_value,
+      conversion_value: matchedTier?.conversion_value,
+      asset_value: matchedTier?.asset_value,
+      has_conflict: hasConflict,
+      conflict_sub_category:
+        c?.conflict_sub_category ?? (hasConflict ? c?.sub_category ?? null : null),
+      recommended: hasConflict ? recommendedIds.has(b.brand_id) : true,
+      sandbox_email: c?.sandbox_email || "sponsor@example.invalid",
+    };
+  });
+
+  const trace: AgentTraceEntry[] = (data.logs ?? []).map((log, idx) => {
+    const phase = (log.phase || "INFO").toUpperCase();
+    const st = (log.status || "INFO").toUpperCase();
+    let level: AgentTraceEntry["level"] = "info";
+    if (phase === "HUMAN_GATE") level = "gate";
+    else if (st === "SUCCESS") level = "success";
+    else if (st === "WARNING" || st === "ERROR" || phase === "REPLAN") {
+      level = "warn";
+    }
+
+    const ts = log.created_at
+      ? new Date(log.created_at).toLocaleTimeString("id-ID", { hour12: false })
+      : new Date().toLocaleTimeString("id-ID", { hour12: false });
+
+    return {
+      id: log.id || `live-tr-${idx + 1}`,
+      nodeCode: mapLivePhaseToNodeCode(log),
+      timestamp: ts,
+      level,
+      title: log.tool_name ? `${phase} · ${log.tool_name}` : phase,
+      detail: log.message || "",
+    };
+  });
+
+  const runStatus = (run.status || data.status || "").toUpperCase();
+  const nodes: AgentPipelineNode[] = [
+    {
+      id: "node-1",
+      code: "01",
+      title: "Ingest & Valuasi",
+      subtitle: `${attendees} profil audiens · CPM/CPA`,
+      durationLabel: "Selesai",
+      status: "done",
+    },
+    {
+      id: "node-2",
+      code: "02",
+      title: "Matching Merek",
+      subtitle: `Radius akhir ${radiusKm} km · ${run.candidate_brands?.length ?? 0} kandidat`,
+      durationLabel: "Selesai",
+      status: "done",
+    },
+    {
+      id: "node-3",
+      code: "03",
+      title: "Self-Correction",
+      subtitle:
+        replanCount > 0 ? `Replan ${replanCount}x` : "Tidak perlu replan",
+      durationLabel: `${replanCount}x`,
+      status: replanCount > 0 ? "replan" : "done",
+    },
+    {
+      id: "node-4",
+      code: "04",
+      title: "Cek Eksklusivitas",
+      subtitle: `${conflictGroups.length} grup konflik sub-kategori`,
+      durationLabel: "Selesai",
+      status: "done",
+    },
+    {
+      id: "node-5",
+      code: "05",
+      title: "Draft Paket & ROI",
+      subtitle: `${rawBundles.length} bundle tersimpan`,
+      durationLabel: "Selesai",
+      status: "done",
+    },
+    {
+      id: "node-6",
+      code: "06",
+      title: "HITL Gate",
+      subtitle:
+        runStatus === "COMPLETED"
+          ? "Disetujui panitia"
+          : runStatus === "FAILED"
+            ? "Gagal"
+            : "Menunggu keputusan panitia",
+      durationLabel: runStatus === "COMPLETED" ? "Selesai" : "Tertahan",
+      status:
+        runStatus === "COMPLETED"
+          ? "approved"
+          : runStatus === "FAILED"
+            ? "rejected"
+            : "waiting_hitl",
+    },
+  ];
+
+  const meta: LiveRunMeta = {
+    replanCount,
+    initialRadiusKm,
+    finalRadiusKm: radiusKm,
+    totalCandidates: run.candidate_brands?.length ?? rawBundles.length,
+    avgCpa,
+    exclMult,
+  };
+
+  return { nodes, trace, candidates, meta, runStatus };
+}
+
+async function readApiErrorDetail(
+  res: Response,
+  fallbackMessage: string,
+): Promise<string> {
+  const errBody = await res.json().catch(() => null);
+  if (errBody && typeof errBody.detail === "string") {
+    return errBody.detail;
+  }
+  if (errBody?.detail) {
+    return JSON.stringify(errBody.detail);
+  }
+  return fallbackMessage;
 }
 
 export default function AgentTraceGate({
@@ -436,6 +764,7 @@ export default function AgentTraceGate({
   eventName = null,
   eventCity = null,
   targetFund = null,
+  onRunCreated,
   onApproved,
   onNextStep,
   onPreviewChange,
@@ -455,6 +784,7 @@ export default function AgentTraceGate({
   const [nodes, setNodes] = useState<AgentPipelineNode[]>(INITIAL_DEMO_NODES);
   const [trace, setTrace] = useState<AgentTraceEntry[]>(INITIAL_DEMO_TRACE);
   const [candidates, setCandidates] = useState<HitlCandidate[]>([]);
+  const [liveMeta, setLiveMeta] = useState<LiveRunMeta>(DEMO_META);
 
   // Parameter HITL Gate
   const [selectedConflictWinnerId, setSelectedConflictWinnerId] = useState<
@@ -467,6 +797,8 @@ export default function AgentTraceGate({
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const isApprovedLocked = !isPreview && gateStatus === "approved";
 
   useEffect(() => {
     return () => {
@@ -535,6 +867,7 @@ export default function AgentTraceGate({
     setIsLoaded(true);
     setActiveRunId("demo-run-001");
     setGateStatus("waiting_hitl");
+    setLiveMeta(DEMO_META);
     setCandidates(DEMO_CANDIDATES);
     setSelectedConflictWinnerId(null);
     setIncludeCoupon(true);
@@ -545,9 +878,9 @@ export default function AgentTraceGate({
   }, [onPreviewChange, startDemoReplay, stopReplayTimer]);
 
   async function handleRunLiveAgent() {
-    if (!eventId && !runId) {
+    if (!eventId) {
       setErrorMsg(
-        "Belum ada event_id atau run_id aktif dari Modul 01. Jalankan Pratinjau Demo atau simpan acara terlebih dahulu.",
+        "Belum ada event_id aktif dari Modul 01. Jalankan Pratinjau Demo atau simpan acara terlebih dahulu.",
       );
       return;
     }
@@ -555,33 +888,54 @@ export default function AgentTraceGate({
     stopReplayTimer();
     setErrorMsg(null);
     setStatusMsg(null);
+    setShowRevisionInput(false);
+    setRevisionNote("");
     setIsCallingApi(true);
+
     try {
       const res = await fetch(`${baseUrl}${AGENT_API_PATHS.run}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           event_id: eventId,
-          include_coupon: includeCoupon,
-          include_exclusivity: includeExclusivity,
+          include_coupon_default: includeCoupon,
+          is_exclusive: includeExclusivity,
+          background: false,
         }),
       });
       if (!res.ok) {
-        throw new Error(
+        const detail = await readApiErrorDetail(
+          res,
           `Backend mengembalikan status ${res.status} pada ${AGENT_API_PATHS.run}. Pastikan backend berjalan & path sesuai docs/contracts.md.`,
         );
+        throw new Error(detail);
       }
-      const data = (await res.json()) as { run_id?: string };
+
+      const data = (await res.json()) as LiveAgentRunResponse;
+      const mapped = mapLiveResponseToGateState(data);
+      const resolvedRunId = data.run_id ?? data.run?.id ?? runId ?? "live-run";
+
       setIsPreview(false);
       onPreviewChange?.(false);
       setIsLoaded(true);
-      setActiveRunId(data.run_id ?? runId ?? "live-run");
-      setGateStatus("waiting_hitl");
-      setCandidates(DEMO_CANDIDATES);
-      setNodes(INITIAL_DEMO_NODES);
-      setTrace(INITIAL_DEMO_TRACE);
+      setActiveRunId(resolvedRunId);
+      if (resolvedRunId !== "live-run") {
+        onRunCreated?.(resolvedRunId);
+      }
+      setSelectedConflictWinnerId(null);
+      setGateStatus(
+        mapped.runStatus === "COMPLETED"
+          ? "approved"
+          : mapped.runStatus === "FAILED"
+            ? "rejected"
+            : "waiting_hitl",
+      );
+      setLiveMeta(mapped.meta);
+      setCandidates(mapped.candidates);
+      setNodes(mapped.nodes);
+      setTrace(mapped.trace);
       setStatusMsg(
-        `Run live ${data.run_id ?? ""} dimulai. Lakukan review di panel HITL Gate sebelum pengiriman.`,
+        `Run live ${resolvedRunId} selesai di HITL Gate (${mapped.candidates.length} paket dari Supabase).`,
       );
     } catch (err) {
       setErrorMsg(
@@ -603,6 +957,11 @@ export default function AgentTraceGate({
     [candidates],
   );
 
+  const activeConflictSubCategory =
+    conflictCandidates[0]?.conflict_sub_category ||
+    conflictCandidates[0]?.sub_category ||
+    "kompetitor";
+
   const hasConflictToResolve = conflictCandidates.length > 1;
   const isConflictResolved =
     !hasConflictToResolve || Boolean(selectedConflictWinnerId);
@@ -615,7 +974,6 @@ export default function AgentTraceGate({
     if (chosenConflict) {
       base.push(chosenConflict);
     } else if (hasConflictToResolve) {
-      // Sebelum dipilih manual, hitung proyeksi pakai rekomendasi tertinggi
       const rec =
         conflictCandidates.find((c) => c.recommended) ?? conflictCandidates[0];
       if (rec) base.push(rec);
@@ -632,10 +990,17 @@ export default function AgentTraceGate({
   const projectedTotal = useMemo(
     () =>
       approvedShortlist.reduce(
-        (sum, c) => sum + getDealForCandidate(c, includeExclusivity),
+        (sum, c) =>
+          sum +
+          getDealForCandidate(
+            c,
+            includeCoupon,
+            includeExclusivity,
+            liveMeta.exclMult,
+          ),
         0,
       ),
-    [approvedShortlist, includeExclusivity],
+    [approvedShortlist, includeCoupon, includeExclusivity, liveMeta.exclMult],
   );
   const projectedPct =
     effectiveTargetFund > 0
@@ -643,9 +1008,11 @@ export default function AgentTraceGate({
       : 0;
 
   async function handleApproveGate() {
+    if (isApprovedLocked) return;
+
     if (!isConflictResolved) {
       setErrorMsg(
-        "Pilih salah satu kandidat pemenang pada konflik kedai_kopi sebelum menyetujui shortlist.",
+        `Pilih salah satu kandidat pemenang pada konflik ${activeConflictSubCategory} sebelum menyetujui shortlist.`,
       );
       return;
     }
@@ -672,9 +1039,11 @@ export default function AgentTraceGate({
           },
         );
         if (!res.ok) {
-          throw new Error(
+          const detail = await readApiErrorDetail(
+            res,
             `Approval gagal (status ${res.status}) di ${AGENT_API_PATHS.approve(activeRunId)}.`,
           );
+          throw new Error(detail);
         }
       } catch (err) {
         setErrorMsg(
@@ -682,7 +1051,6 @@ export default function AgentTraceGate({
             ? err.message
             : "Gagal mengirim keputusan approval ke backend.",
         );
-        setIsCallingApi(false);
         return;
       } finally {
         setIsCallingApi(false);
@@ -714,7 +1082,15 @@ export default function AgentTraceGate({
         timestamp: nowTime,
         level: "success",
         title: "HITL Gate disetujui panitia",
-        detail: `${approvedShortlist.length} merek dikunci${winner ? ` (pemenang kedai_kopi: ${winner.name})` : ""}. Opsi include_coupon: ${includeCoupon ? "AKTIF" : "NONAKTIF"}, eksklusivitas 1.25x: ${includeExclusivity ? "AKTIF" : "NONAKTIF"}.`,
+        detail: `${approvedShortlist.length} merek dikunci${
+          winner
+            ? ` (pemenang ${activeConflictSubCategory}: ${winner.name})`
+            : ""
+        }. Opsi include_coupon: ${
+          includeCoupon ? "AKTIF" : "NONAKTIF"
+        }, eksklusivitas ${liveMeta.exclMult}x: ${
+          includeExclusivity ? "AKTIF" : "NONAKTIF"
+        }.`,
       },
     ]);
     setStatusMsg(
@@ -732,6 +1108,8 @@ export default function AgentTraceGate({
   }
 
   function handleRequestRevision() {
+    if (isApprovedLocked) return;
+
     const trimmed = revisionNote.trim();
     if (!trimmed) {
       setErrorMsg("Tuliskan catatan revisi singkat sebelum mengulang agen.");
@@ -837,16 +1215,25 @@ export default function AgentTraceGate({
             />
           </div>
           <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[34px]">
-            {isLoaded ? "1x" : "—"}
+            {isLoaded ? `${liveMeta.replanCount}x` : "—"}
           </p>
           <p className="mt-2 text-[11px] text-[#94A3B8]">
-            {isLoaded ? (
+            {!isLoaded ? (
+              "Otomatis jika kandidat < ambang"
+            ) : liveMeta.replanCount > 0 ? (
               <>
                 Perluasan otomatis{" "}
-                <span className="font-mono text-[#FBBF24]">5 km → 10 km</span>
+                <span className="font-mono text-[#FBBF24]">
+                  {liveMeta.initialRadiusKm} km → {liveMeta.finalRadiusKm} km
+                </span>
               </>
             ) : (
-              "Otomatis jika kandidat < ambang"
+              <>
+                Stabil pada radius{" "}
+                <span className="font-mono text-[#C3F55B]">
+                  {liveMeta.finalRadiusKm} km
+                </span>
+              </>
             )}
           </p>
         </div>
@@ -900,16 +1287,20 @@ export default function AgentTraceGate({
           >
             {!isLoaded
               ? "—"
-              : isConflictResolved
-                ? "Siap Kunci"
-                : "1 Konflik"}
+              : gateStatus === "approved"
+                ? "Terkunci"
+                : isConflictResolved
+                  ? "Siap Kunci"
+                  : "1 Konflik"}
           </p>
           <p className="mt-2 text-[11px] text-[#94A3B8]">
             {!isLoaded
               ? "Resolusi bentrok sebelum kirim"
-              : isConflictResolved
-                ? "Konflik kedai_kopi sudah ditentukan"
-                : "Pilih 1 merek kedai_kopi"}
+              : !hasConflictToResolve
+                ? "Tidak ada konflik eksklusivitas"
+                : isConflictResolved
+                  ? `Konflik ${activeConflictSubCategory} sudah ditentukan`
+                  : `Pilih 1 merek ${activeConflictSubCategory}`}
           </p>
         </div>
       </div>
@@ -921,7 +1312,7 @@ export default function AgentTraceGate({
             <Bot className="h-5 w-5" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#F8FAFC]">
-            Orkestrasi 6-Node &amp; Gerbang Approval Siap Dijalankan
+            Orkestrasi 6-Node & Gerbang Approval Siap Dijalankan
           </h2>
           <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-[#94A3B8]">
             Klik <strong className="text-[#F8FAFC]">Pratinjau Demo Agen</strong>{" "}
@@ -971,7 +1362,7 @@ export default function AgentTraceGate({
                   <span className="font-mono text-xs font-bold text-[#3B82F6]">
                     03A
                   </span>
-                  <span>Alur Orkestrasi 6-Node &amp; HITL Gate</span>
+                  <span>Alur Orkestrasi 6-Node & HITL Gate</span>
                 </h2>
                 <p className="mt-0.5 text-[11px] text-[#94A3B8]">
                   Agen berhenti otomatis di Node{" "}
@@ -980,21 +1371,23 @@ export default function AgentTraceGate({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    startDemoReplay(
-                      gateStatus === "approved" ? "approved" : "waiting_hitl",
-                    )
-                  }
-                  disabled={isReplaying}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#272D40] bg-[#151822] px-3 py-1.5 text-[11px] font-medium text-[#CBD5E1] transition hover:border-[#3B82F6] hover:text-[#F8FAFC] disabled:opacity-50"
-                >
-                  <RotateCcw
-                    className={`h-3.5 w-3.5 ${isReplaying ? "animate-spin" : ""}`}
-                  />
-                  <span>Putar Ulang Trace</span>
-                </button>
+                {isPreview && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startDemoReplay(
+                        gateStatus === "approved" ? "approved" : "waiting_hitl",
+                      )
+                    }
+                    disabled={isReplaying}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#272D40] bg-[#151822] px-3 py-1.5 text-[11px] font-medium text-[#CBD5E1] transition hover:border-[#3B82F6] hover:text-[#F8FAFC] disabled:opacity-50"
+                  >
+                    <RotateCcw
+                      className={`h-3.5 w-3.5 ${isReplaying ? "animate-spin" : ""}`}
+                    />
+                    <span>Putar Ulang Trace</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void handleRunLiveAgent()}
@@ -1081,16 +1474,47 @@ export default function AgentTraceGate({
                   <strong className="font-semibold text-[#FBBF24]">
                     Self-Correction Loop (03 → 02):
                   </strong>{" "}
-                  Radius awal <span className="font-mono">5 km</span>{" "}
-                  menghasilkan 5 kandidat tanpa buffer — agen otomatis memperluas
-                  pencarian ke <span className="font-mono">10 km</span> dan
-                  menemukan{" "}
-                  <strong className="text-[#F8FAFC]">Surya Denim Lokal</strong>{" "}
-                  (5,7 km).
+                  {isPreview ? (
+                    <>
+                      Radius awal <span className="font-mono">5 km</span>{" "}
+                      menghasilkan 5 kandidat tanpa buffer — agen otomatis
+                      memperluas pencarian ke{" "}
+                      <span className="font-mono">10 km</span> dan menemukan{" "}
+                      <strong className="text-[#F8FAFC]">
+                        Surya Denim Lokal
+                      </strong>{" "}
+                      (5,7 km).
+                    </>
+                  ) : liveMeta.replanCount > 0 ? (
+                    <>
+                      Agen memperluas radius pencarian dari{" "}
+                      <span className="font-mono">
+                        {liveMeta.initialRadiusKm} km
+                      </span>{" "}
+                      ke{" "}
+                      <span className="font-mono">
+                        {liveMeta.finalRadiusKm} km
+                      </span>{" "}
+                      dan menemukan{" "}
+                      <strong className="text-[#F8FAFC]">
+                        {liveMeta.totalCandidates} kandidat
+                      </strong>
+                      .
+                    </>
+                  ) : (
+                    <>
+                      Kandidat pada radius awal{" "}
+                      <span className="font-mono">
+                        {liveMeta.finalRadiusKm} km
+                      </span>{" "}
+                      sudah mencukupi ({liveMeta.totalCandidates} kandidat)
+                      tanpa perlu replan.
+                    </>
+                  )}
                 </span>
               </div>
               <span className="rounded-full bg-[#FBBF24]/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#FBBF24]">
-                replan_count: 1 / max 2
+                replan_count: {liveMeta.replanCount} / max 2
               </span>
             </div>
           </div>
@@ -1161,7 +1585,7 @@ export default function AgentTraceGate({
                   <span className="font-mono text-xs font-bold text-[#3B82F6]">
                     03C
                   </span>
-                  <span>Keputusan HITL Gate &amp; Opsi Paket</span>
+                  <span>Keputusan HITL Gate & Opsi Paket</span>
                 </h2>
                 <span
                   className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
@@ -1176,7 +1600,7 @@ export default function AgentTraceGate({
                 </span>
               </div>
 
-              {/* 1. Resolusi Konflik kedai_kopi */}
+              {/* 1. Resolusi Konflik Eksklusivitas */}
               {hasConflictToResolve && (
                 <div className="rounded-xl border border-[#FB7185]/45 bg-[#FB7185]/[0.06] p-3.5">
                   <div className="flex items-start gap-2 text-xs text-[#FFE4E6]">
@@ -1185,12 +1609,13 @@ export default function AgentTraceGate({
                       <p className="font-semibold text-[#FDA4AF]">
                         Wajib Pilih 1 Pemenang — Sub-Kategori{" "}
                         <code className="rounded bg-[#FB7185]/15 px-1.5 py-0.5 font-mono text-[11px]">
-                          kedai_kopi
+                          {activeConflictSubCategory}
                         </code>
                       </p>
                       <p className="mt-0.5 text-[11px] text-[#FECDD3]/90">
                         Demi menjaga eksklusivitas kategori, hanya satu merek
-                        kopi yang diteruskan ke Tab 04/ Proposal &amp; Inbox.
+                        pada sub-kategori ini yang diteruskan ke Tab 04/
+                        Proposal & Inbox.
                       </p>
                     </div>
                   </div>
@@ -1202,6 +1627,7 @@ export default function AgentTraceGate({
                         <button
                           key={brand.id}
                           type="button"
+                          disabled={isApprovedLocked}
                           onClick={() => {
                             setSelectedConflictWinnerId(brand.id);
                             setErrorMsg(null);
@@ -1209,7 +1635,7 @@ export default function AgentTraceGate({
                               setGateStatus("waiting_hitl");
                             }
                           }}
-                          className={`flex flex-col items-start rounded-xl border p-3 text-left transition ${
+                          className={`flex flex-col items-start rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-75 ${
                             chosen
                               ? "border-[#C3F55B] bg-[#C3F55B]/[0.09] shadow-[0_0_20px_-12px_rgba(195,245,91,0.8)]"
                               : "border-[#272D40] bg-[#0B0D13] hover:border-[#FB7185]/60"
@@ -1234,7 +1660,16 @@ export default function AgentTraceGate({
                               Fit {formatScore(brand.fit_score)}
                             </span>
                             <span>·</span>
-                            <span>{formatRupiah(brand.base_deal)}</span>
+                            <span>
+                              {formatRupiah(
+                                getDealForCandidate(
+                                  brand,
+                                  includeCoupon,
+                                  includeExclusivity,
+                                  liveMeta.exclMult,
+                                ),
+                              )}
+                            </span>
                             {brand.recommended && (
                               <span className="rounded bg-[#2563EB]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#93C5FD]">
                                 Rekomendasi
@@ -1248,9 +1683,15 @@ export default function AgentTraceGate({
                 </div>
               )}
 
-              {/* 2. Toggles: include_coupon & eksklusivitas 1.25x */}
+              {/* 2. Toggles: include_coupon & eksklusivitas */}
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[#1E2230] bg-[#0B0D13] p-3.5 transition hover:border-[#3B82F6]/60">
+                <label
+                  className={`flex items-start justify-between gap-3 rounded-xl border border-[#1E2230] bg-[#0B0D13] p-3.5 transition ${
+                    isApprovedLocked
+                      ? "cursor-not-allowed opacity-75"
+                      : "cursor-pointer hover:border-[#3B82F6]/60"
+                  }`}
+                >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
                       <Tag className="h-3.5 w-3.5 text-[#C3F55B]" />
@@ -1261,12 +1702,17 @@ export default function AgentTraceGate({
                       <code className="font-mono text-[#CBD5E1]">
                         include_coupon
                       </code>{" "}
-                      untuk menyisipkan kode aktivasi &amp; tracking konversi
-                      CPA (Rp11.000) di draft proposal.
+                      untuk kode aktivasi & tracking konversi CPA
+                      {liveMeta.avgCpa
+                        ? ` (${formatRupiah(liveMeta.avgCpa)})`
+                        : ""}
+                      . Jika dimatikan, komponen konversi dinolkan (fokus ROI
+                      eksposur).
                     </p>
                   </div>
                   <input
                     type="checkbox"
+                    disabled={isApprovedLocked}
                     checked={includeCoupon}
                     onChange={(e) => {
                       setIncludeCoupon(e.target.checked);
@@ -1274,28 +1720,33 @@ export default function AgentTraceGate({
                         setGateStatus("waiting_hitl");
                       }
                     }}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#C3F55B]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#C3F55B] disabled:cursor-not-allowed"
                   />
                 </label>
 
-                <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[#1E2230] bg-[#0B0D13] p-3.5 transition hover:border-[#3B82F6]/60">
+                <label
+                  className={`flex items-start justify-between gap-3 rounded-xl border border-[#1E2230] bg-[#0B0D13] p-3.5 transition ${
+                    isApprovedLocked
+                      ? "cursor-not-allowed opacity-75"
+                      : "cursor-pointer hover:border-[#3B82F6]/60"
+                  }`}
+                >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
                       <ShieldCheck className="h-3.5 w-3.5 text-[#60A5FA]" />
-                      <span>Eksklusif Kategori 1.25x</span>
+                      <span>Eksklusif Kategori {liveMeta.exclMult}x</span>
                     </div>
                     <p className="mt-1 text-[10px] leading-relaxed text-[#94A3B8]">
-                      Naikkan nilai{" "}
-                      <span className="text-[#CBD5E1]">Title Partner</span> dari
-                      Rp10.192.500 →{" "}
+                      Kalikan nilai semua paket terpilih dengan{" "}
                       <span className="font-mono text-[#C3F55B]">
-                        Rp12.740.625
-                      </span>
-                      .
+                        {liveMeta.exclMult}x
+                      </span>{" "}
+                      untuk proteksi eksklusivitas sub-kategori.
                     </p>
                   </div>
                   <input
                     type="checkbox"
+                    disabled={isApprovedLocked}
                     checked={includeExclusivity}
                     onChange={(e) => {
                       setIncludeExclusivity(e.target.checked);
@@ -1303,7 +1754,7 @@ export default function AgentTraceGate({
                         setGateStatus("waiting_hitl");
                       }
                     }}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#C3F55B]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#C3F55B] disabled:cursor-not-allowed"
                   />
                 </label>
               </div>
@@ -1319,41 +1770,52 @@ export default function AgentTraceGate({
                   </span>
                 </div>
                 <div className="divide-y divide-[#1E2230]/70">
-                  {approvedShortlist.map((brand) => {
-                    const isTentativeConflict =
-                      brand.has_conflict && !selectedConflictWinnerId;
-                    return (
-                      <div
-                        key={brand.id}
-                        className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <span className="font-medium text-[#F8FAFC]">
-                            {brand.name}
-                          </span>
-                          <span className="ml-2 text-[10px] text-[#94A3B8]">
-                            {brand.matched_tier} ·{" "}
-                            {formatSubCategory(brand.sub_category)}
-                          </span>
-                          {isTentativeConflict && (
-                            <span className="ml-2 rounded bg-[#FBBF24]/15 px-1.5 py-0.5 font-mono text-[9px] text-[#FBBF24]">
-                              belum dipilih
+                  {approvedShortlist.length === 0 ? (
+                    <p className="py-4 text-center text-[11px] text-[#94A3B8]">
+                      Belum ada kandidat di shortlist.
+                    </p>
+                  ) : (
+                    approvedShortlist.map((brand) => {
+                      const isTentativeConflict =
+                        brand.has_conflict && !selectedConflictWinnerId;
+                      return (
+                        <div
+                          key={brand.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-medium text-[#F8FAFC]">
+                              {brand.name}
                             </span>
-                          )}
+                            <span className="ml-2 text-[10px] text-[#94A3B8]">
+                              {brand.matched_tier} ·{" "}
+                              {formatSubCategory(brand.sub_category)}
+                            </span>
+                            {isTentativeConflict && (
+                              <span className="ml-2 rounded bg-[#FBBF24]/15 px-1.5 py-0.5 font-mono text-[9px] text-[#FBBF24]">
+                                belum dipilih
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono text-[11px] font-semibold tabular-nums text-[#E2E8F0]">
+                            {formatRupiah(
+                              getDealForCandidate(
+                                brand,
+                                includeCoupon,
+                                includeExclusivity,
+                                liveMeta.exclMult,
+                              ),
+                            )}
+                          </span>
                         </div>
-                        <span className="font-mono text-[11px] font-semibold tabular-nums text-[#E2E8F0]">
-                          {formatRupiah(
-                            getDealForCandidate(brand, includeExclusivity),
-                          )}
-                        </span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })
+                  )}
                 </div>
               </div>
 
               {/* Revision input */}
-              {showRevisionInput && (
+              {showRevisionInput && !isApprovedLocked && (
                 <div className="rounded-xl border border-[#272D40] bg-[#0B0D13] p-3">
                   <label className="block text-[11px] font-medium text-[#CBD5E1]">
                     Catatan revisi untuk agen / tim panitia
@@ -1381,8 +1843,9 @@ export default function AgentTraceGate({
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#1E2230] pt-3">
                 <button
                   type="button"
+                  disabled={isApprovedLocked}
                   onClick={() => setShowRevisionInput((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#272D40] bg-[#151822] px-4 py-2 text-xs font-semibold text-[#CBD5E1] transition hover:border-[#FB7185]/60 hover:text-[#FDA4AF]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#272D40] bg-[#151822] px-4 py-2 text-xs font-semibold text-[#CBD5E1] transition hover:border-[#FB7185]/60 hover:text-[#FDA4AF] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <XCircle className="h-3.5 w-3.5" />
                   <span>Minta Revisi</span>
@@ -1397,7 +1860,7 @@ export default function AgentTraceGate({
                       className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
                     >
                       <ShieldCheck className="h-4 w-4" />
-                      <span>Setujui &amp; Kunci Shortlist</span>
+                      <span>Setujui & Kunci Shortlist</span>
                     </button>
                   ) : (
                     <button
@@ -1405,7 +1868,7 @@ export default function AgentTraceGate({
                       onClick={onNextStep}
                       className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
                     >
-                      <span>Lanjut ke 04/ Proposal &amp; Inbox</span>
+                      <span>Lanjut ke 04/ Proposal & Inbox</span>
                       <ArrowUpRight className="h-4 w-4" strokeWidth={2.5} />
                     </button>
                   )}

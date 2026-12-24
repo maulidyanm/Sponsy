@@ -6,6 +6,7 @@ Berisi:
   * ROI eksposur (awareness_value + asset_value) WAJIB ada di semua paket.
   * Kode Aktivasi / Kupon (include_coupon) OPSIONAL & ramah margin.
   * Aturan Cara 1: bila include_coupon=False, komponen conversion_value dinolkan.
+  * Pesaing konflik ikut dibuatkan draft bundle tanpa mengurangi slot/stok dua kali.
 - Tool 6: dispatch_sponsorship_offer(...) — hanya boleh jalan setelah approval manusia.
 - FastAPI Router:
   * POST /api/agent/run
@@ -105,6 +106,18 @@ class AgentApprovePayload(BaseModel):
         ..., min_length=1, description="Daftar UUID merek yang disetujui EO."
     )
     approval_notes: str | None = Field(default=None, max_length=1000)
+    resolved_conflict_winner_id: str | None = Field(
+        default=None,
+        description="Opsional: UUID pemenang konflik sub_category dari HITL Gate.",
+    )
+    include_coupon: bool | None = Field(
+        default=None,
+        description="Opsional: override global include_coupon untuk semua brand yang disetujui.",
+    )
+    include_exclusivity: bool | None = Field(
+        default=None,
+        description="Opsional: override global is_exclusive untuk semua brand yang disetujui.",
+    )
     coupon_overrides: dict[str, bool] = Field(
         default_factory=dict,
         description="Opsional: toggle include_coupon per brand_id saat review di Approval Gate.",
@@ -301,7 +314,9 @@ def _compute_bundle_pricing(
     cap_price = round(package_price * cap_ratio)
 
     media_value = awareness_value + asset_value
-    media_value_ratio = round(media_value / package_price, 2) if package_price > 0 else 0.0
+    media_value_ratio = (
+        round(media_value / package_price, 2) if package_price > 0 else 0.0
+    )
 
     if include_coupon:
         roi_summary = {
@@ -380,29 +395,57 @@ def _reconstruct_roi_summary(
 
 
 # ---------------------------------------------------------------------
-# Seleksi Kandidat Non-Konflik & Estimasi Potensi Pendanaan
+# Seleksi Kandidat (+ Alternatif Konflik HITL) & Estimasi Pendanaan
 # ---------------------------------------------------------------------
-def _pick_non_conflicting_candidates(
+def _pick_candidates_with_conflicts(
     candidates: list[dict[str, Any]],
     max_bundles: int,
-) -> list[dict[str, Any]]:
-    """Prioritaskan fit_score tertinggi dan hindari duplikat sub_category (eksklusivitas)."""
+    conflict_groups: list[dict[str, Any]] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Pilih maks max_bundles brand unik per sub_category + 1 pesaing konflik untuk opsi HITL."""
+    conflict_brand_ids: set[str] = set()
+    for group in conflict_groups or []:
+        for bid in group.get("brand_ids") or []:
+            conflict_brand_ids.add(str(bid))
+
     seen_sub_cats: set[str] = set()
     primary: list[dict[str, Any]] = []
-    deferred: list[dict[str, Any]] = []
+    conflict_alternates: list[dict[str, Any]] = []
 
     for brand in candidates:
+        brand_id = str(brand.get("id") or "")
         sub_cat = str(brand.get("sub_category") or "").strip().lower()
+        is_conflicted = bool(brand.get("has_conflict")) or (
+            brand_id in conflict_brand_ids
+        )
+
         if sub_cat and sub_cat in seen_sub_cats:
-            deferred.append(brand)
+            already_has_alt = any(
+                str(a.get("sub_category") or "").strip().lower() == sub_cat
+                for a in conflict_alternates
+            )
+            if not already_has_alt and is_conflicted:
+                conflict_alternates.append(brand)
             continue
+
+        if len(primary) >= max_bundles:
+            continue
+
         if sub_cat:
             seen_sub_cats.add(sub_cat)
         primary.append(brand)
 
-    # Return maksimal max_bundles kandidat tanpa konflik terlebih dahulu
-    selected = primary[:max_bundles]
-    return selected
+    primary_sub_cats = {
+        str(b.get("sub_category") or "").strip().lower()
+        for b in primary
+        if b.get("sub_category")
+    }
+    valid_alts = [
+        a
+        for a in conflict_alternates
+        if str(a.get("sub_category") or "").strip().lower() in primary_sub_cats
+    ]
+    return primary, valid_alts
 
 
 def _estimate_reachable_funding(
@@ -412,7 +455,7 @@ def _estimate_reachable_funding(
     include_coupon_overrides: dict[str, bool],
     is_exclusive: bool,
 ) -> int:
-    """Hitung potensi total pendanaan realistis dari kandidat terpilih terhadap slot tier."""
+    """Hitung potensi total pendanaan realistis dari kandidat utama terhadap slot tier."""
     tiers = sorted(
         valuation_result.get("tiers") or [],
         key=lambda t: int(t.get("recommended_price") or 0),
@@ -481,7 +524,11 @@ def _make_unique_coupon_code(
         base = _sanitize_coupon_code(candidate_code)
     else:
         clean_name = re.sub(r"\(sintetis\)", "", brand_name, flags=re.IGNORECASE).strip()
-        first_token = re.sub(r"[^A-Z0-9]", "", clean_name.upper().split()[0] if clean_name else "BRAND")[:8]
+        first_token = re.sub(
+            r"[^A-Z0-9]",
+            "",
+            clean_name.upper().split()[0] if clean_name else "BRAND",
+        )[:8]
         code_suffix = re.sub(r"[^0-9]", "", brand_code)[-3:] or "01"
         base = f"SPONSY-{first_token}-{code_suffix}"
 
@@ -634,7 +681,9 @@ def _call_gemini_for_bundle_copy(
         raw_text = (getattr(response, "text", None) or "").strip()
         if not raw_text:
             return None
-        raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.IGNORECASE).strip()
+        raw_text = re.sub(
+            r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.IGNORECASE
+        ).strip()
         parsed = json.loads(raw_text)
         if not isinstance(parsed, dict) or not parsed.get("activation_idea"):
             return None
@@ -666,6 +715,7 @@ def generate_activation_bundle(
     audience_summary: dict[str, Any],
     valuation_result: dict[str, Any],
     selected_candidates: list[dict[str, Any]],
+    conflict_alternates: list[dict[str, Any]] | None = None,
     include_coupon_default: bool = True,
     include_coupon_overrides: dict[str, bool] | None = None,
     is_exclusive: bool = False,
@@ -682,7 +732,13 @@ def generate_activation_bundle(
     applied_pricing = valuation_result.get("applied_pricing") or {}
 
     if not tiers or not selected_candidates:
-        return {"bundles": [], "total_package_value": 0, "generators_used": []}
+        return {
+            "bundles": [],
+            "primary_bundle_count": 0,
+            "alternate_bundle_count": 0,
+            "total_package_value": 0,
+            "generators_used": [],
+        }
 
     # Baca sisa stok venue_assets (hanya simulasi pengecekan; pengurangan final saat approve)
     venue_assets_db = _fetch_venue_assets(event_id)
@@ -694,71 +750,89 @@ def generate_activation_bundle(
         str(t["tier_name"]): int(t.get("recommended_slots") or 1) for t in tiers
     }
 
+    alt_list = conflict_alternates or []
+    alt_ids = {str(a["id"]) for a in alt_list}
+    primary_tier_by_sub_cat: dict[str, tuple[dict[str, Any], list[dict[str, Any]]]] = {}
+
     used_coupon_codes: set[str] = set()
     created_bundles: list[dict[str, Any]] = []
     generators_used: list[str] = []
 
-    for brand in selected_candidates:
+    for brand in [*selected_candidates, *alt_list]:
         brand_id = str(brand["id"])
         brand_name = str(brand.get("name") or "")
         brand_code = str(brand.get("brand_code") or "")
+        sub_cat = str(brand.get("sub_category") or "").strip().lower()
         budget_max = int(brand.get("budget_max") or 0)
         include_coupon = bool(overrides.get(brand_id, include_coupon_default))
+        is_alt = brand_id in alt_ids
 
-        # Pilih tier tertinggi yang slotnya masih ada dan sesuai daya beli brand
         chosen_tier: dict[str, Any] | None = None
         chosen_pricing: dict[str, Any] | None = None
-        for tier in tiers:
-            t_name = str(tier["tier_name"])
-            if remaining_tier_slots.get(t_name, 0) <= 0:
-                continue
-            pricing = _compute_bundle_pricing(
-                tier, applied_pricing, include_coupon, is_exclusive
-            )
-            if budget_max >= pricing["floor_price"]:
-                chosen_tier = tier
-                chosen_pricing = pricing
-                break
+        allocated_assets: list[dict[str, Any]] = []
 
-        if chosen_tier is None:
-            # Fallback ke slot tersisa termurah bila masih ada
-            for tier in reversed(tiers):
+        if is_alt and sub_cat in primary_tier_by_sub_cat:
+            # Pesaing konflik berbagi slot & aset yang sama; hanya 1 pemenang disetujui HITL
+            chosen_tier, base_assets = primary_tier_by_sub_cat[sub_cat]
+            chosen_pricing = _compute_bundle_pricing(
+                chosen_tier, applied_pricing, include_coupon, is_exclusive
+            )
+            allocated_assets = [dict(a) for a in base_assets]
+        else:
+            # Pilih tier tertinggi yang slotnya masih ada dan sesuai daya beli brand
+            for tier in tiers:
                 t_name = str(tier["tier_name"])
-                if remaining_tier_slots.get(t_name, 0) > 0:
+                if remaining_tier_slots.get(t_name, 0) <= 0:
+                    continue
+                pricing = _compute_bundle_pricing(
+                    tier, applied_pricing, include_coupon, is_exclusive
+                )
+                if budget_max >= pricing["floor_price"]:
                     chosen_tier = tier
-                    chosen_pricing = _compute_bundle_pricing(
-                        tier, applied_pricing, include_coupon, is_exclusive
-                    )
+                    chosen_pricing = pricing
                     break
 
-        if chosen_tier is None or chosen_pricing is None:
-            # Semua slot tier yang disarankan sudah terisi
-            continue
+            if chosen_tier is None:
+                # Fallback ke slot tersisa termurah bila masih ada
+                for tier in reversed(tiers):
+                    t_name = str(tier["tier_name"])
+                    if remaining_tier_slots.get(t_name, 0) > 0:
+                        chosen_tier = tier
+                        chosen_pricing = _compute_bundle_pricing(
+                            tier, applied_pricing, include_coupon, is_exclusive
+                        )
+                        break
+
+            if chosen_tier is None or chosen_pricing is None:
+                continue
+
+            tier_name_tmp = str(chosen_tier["tier_name"])
+            remaining_tier_slots[tier_name_tmp] -= 1
+
+            # Alokasikan fasilitas utama (cegah double-booking bila stok venue_assets diatur)
+            template_assets = ASSET_CATALOG_BY_TIER.get(
+                tier_name_tmp,
+                [
+                    {"asset_code": "MC-ADLIBS", "asset_name": "Slot Ad-Libs MC", "qty": 1},
+                    {"asset_code": "ETICKET-BANNER", "asset_name": "Banner E-Ticket Digital", "qty": 1},
+                ],
+            )
+            for item in template_assets:
+                code = item["asset_code"]
+                qty = int(item["qty"])
+                if code in remaining_asset_qty:
+                    if remaining_asset_qty[code] < qty:
+                        continue
+                    remaining_asset_qty[code] -= qty
+                allocated_assets.append(dict(item))
+
+            if not allocated_assets:
+                allocated_assets = [dict(a) for a in template_assets]
+
+            if sub_cat:
+                primary_tier_by_sub_cat[sub_cat] = (chosen_tier, allocated_assets)
 
         tier_name = str(chosen_tier["tier_name"])
-        remaining_tier_slots[tier_name] -= 1
-
-        # Alokasikan fasilitas utama (cegah double-booking bila stok venue_assets diatur)
-        template_assets = ASSET_CATALOG_BY_TIER.get(
-            tier_name,
-            [
-                {"asset_code": "MC-ADLIBS", "asset_name": "Slot Ad-Libs MC", "qty": 1},
-                {"asset_code": "ETICKET-BANNER", "asset_name": "Banner E-Ticket Digital", "qty": 1},
-            ],
-        )
-        allocated_assets: list[dict[str, Any]] = []
-        for item in template_assets:
-            code = item["asset_code"]
-            qty = int(item["qty"])
-            if code in remaining_asset_qty:
-                if remaining_asset_qty[code] < qty:
-                    # Lewati aset yang stok fisiknya di DB sudah habis
-                    continue
-                remaining_asset_qty[code] -= qty
-            allocated_assets.append(dict(item))
-
-        if not allocated_assets:
-            allocated_assets = [dict(a) for a in template_assets]
 
         # Generate ide aktivasi & copy (Gemini -> fallback deterministik)
         copy_data: dict[str, Any] | None = None
@@ -829,14 +903,25 @@ def generate_activation_bundle(
                 "brand_code": brand_code,
                 "fit_score": brand.get("fit_score"),
                 "has_conflict": brand.get("has_conflict", False),
+                "is_conflict_alternate": is_alt,
                 "roi_summary": chosen_pricing["roi_summary"],
                 "generator": copy_data["generator"],
             }
         )
 
-    total_package_value = sum(int(b.get("package_price") or 0) for b in created_bundles)
+    # Hitung total nilai paket hanya dari kandidat utama (hindari dobel hitung pesaing konflik)
+    total_package_value = sum(
+        int(b.get("package_price") or 0)
+        for b in created_bundles
+        if str(b.get("brand_id") or "") not in alt_ids
+    )
+    primary_count = sum(1 for b in created_bundles if not b.get("is_conflict_alternate"))
+    alternate_count = len(created_bundles) - primary_count
+
     return {
         "bundles": created_bundles,
+        "primary_bundle_count": primary_count,
+        "alternate_bundle_count": alternate_count,
         "total_package_value": total_package_value,
         "generators_used": sorted(set(generators_used)),
     }
@@ -956,6 +1041,7 @@ def run_agent_pipeline(
         replan_count = 0
         brand_result: dict[str, Any] = {}
         selected_candidates: list[dict[str, Any]] = []
+        conflict_alternates: list[dict[str, Any]] = []
         projected_funding = 0
 
         while True:
@@ -986,8 +1072,8 @@ def run_agent_pipeline(
 
             all_candidates = brand_result.get("candidate_brands") or []
             conflict_groups = brand_result.get("conflict_groups") or []
-            selected_candidates = _pick_non_conflicting_candidates(
-                all_candidates, payload.max_bundles
+            selected_candidates, conflict_alternates = _pick_candidates_with_conflicts(
+                all_candidates, payload.max_bundles, conflict_groups
             )
             projected_funding = _estimate_reachable_funding(
                 selected_candidates=selected_candidates,
@@ -1003,7 +1089,7 @@ def run_agent_pipeline(
                 status="SUCCESS",
                 message=(
                     f"Ditemukan {len(all_candidates)} kandidat ({len(conflict_groups)} grup konflik, "
-                    f"{len(selected_candidates)} kandidat unik tanpa bentrok). "
+                    f"{len(selected_candidates)} slot utama + {len(conflict_alternates)} opsi pesaing HITL). "
                     f"Potensi dana realistis: {_format_rupiah(projected_funding)} dari target {_format_rupiah(target_fund)}."
                 ),
                 metadata={
@@ -1021,11 +1107,17 @@ def run_agent_pipeline(
             )
             short_on_fund = projected_funding < target_fund
 
-            if (needs_more_brands or short_on_fund) and replan_count < MAX_REPLAN_ITERATIONS:
+            if (
+                (needs_more_brands or short_on_fund)
+                and replan_count < MAX_REPLAN_ITERATIONS
+            ):
                 replan_count += 1
                 next_radius = min(
                     50000,
-                    max(int(brand_result.get("suggested_radius_meters") or 0), radius * 2),
+                    max(
+                        int(brand_result.get("suggested_radius_meters") or 0),
+                        radius * 2,
+                    ),
                 )
                 reason_parts = []
                 if needs_more_brands:
@@ -1036,7 +1128,11 @@ def run_agent_pipeline(
                     reason_parts.append(
                         f"potensi dana {_format_rupiah(projected_funding)} < target {_format_rupiah(target_fund)}"
                     )
-                next_strict = False if (replan_count == MAX_REPLAN_ITERATIONS and short_on_fund) else strict_cat
+                next_strict = (
+                    False
+                    if (replan_count == MAX_REPLAN_ITERATIONS and short_on_fund)
+                    else strict_cat
+                )
                 logger.log(
                     phase="REPLAN",
                     tool_name="search_brand_directory",
@@ -1044,7 +1140,11 @@ def run_agent_pipeline(
                     message=(
                         f"Self-correction #{replan_count}: {', '.join(reason_parts)}. "
                         f"Memperluas radius {radius} m -> {next_radius} m"
-                        + (" & melonggarkan filter kategori." if not next_strict and strict_cat else ".")
+                        + (
+                            " & melonggarkan filter kategori."
+                            if not next_strict and strict_cat
+                            else "."
+                        )
                     ),
                     metadata={
                         "replan_count": replan_count,
@@ -1096,7 +1196,12 @@ def run_agent_pipeline(
             status="RUNNING",
             message=(
                 f"Menyusun paket aktivasi lengkap (fasilitas + ROI + kupon opsional) "
-                f"untuk {len(selected_candidates)} merek terpilih."
+                f"untuk {len(selected_candidates)} merek utama"
+                + (
+                    f" dan {len(conflict_alternates)} opsi pesaing konflik."
+                    if conflict_alternates
+                    else "."
+                )
             ),
         )
         bundle_result = generate_activation_bundle(
@@ -1105,6 +1210,7 @@ def run_agent_pipeline(
             audience_summary=audience_summary,
             valuation_result=valuation_result,
             selected_candidates=selected_candidates,
+            conflict_alternates=conflict_alternates,
             include_coupon_default=payload.include_coupon_default,
             include_coupon_overrides=payload.include_coupon_overrides,
             is_exclusive=payload.is_exclusive,
@@ -1116,12 +1222,20 @@ def run_agent_pipeline(
             tool_name="generate_activation_bundle",
             status="SUCCESS",
             message=(
-                f"{len(bundles)} paket aktivasi tersimpan ke activation_bundles "
-                f"(total nilai {_format_rupiah(bundle_result['total_package_value'])}; "
+                f"{bundle_result['primary_bundle_count']} paket utama"
+                + (
+                    f" + {bundle_result['alternate_bundle_count']} opsi pesaing"
+                    if bundle_result["alternate_bundle_count"] > 0
+                    else ""
+                )
+                + f" tersimpan ke activation_bundles "
+                f"(nilai slot utama {_format_rupiah(bundle_result['total_package_value'])}; "
                 f"generator: {', '.join(bundle_result['generators_used']) or '-'})."
             ),
             metadata={
                 "bundle_count": len(bundles),
+                "primary_bundle_count": bundle_result["primary_bundle_count"],
+                "alternate_bundle_count": bundle_result["alternate_bundle_count"],
                 "total_package_value": bundle_result["total_package_value"],
                 "generators_used": bundle_result["generators_used"],
                 "roi_summaries": [
@@ -1129,6 +1243,7 @@ def run_agent_pipeline(
                         "brand_id": b["brand_id"],
                         "tier_name": b["tier_name"],
                         "include_coupon": b["include_coupon"],
+                        "is_conflict_alternate": b.get("is_conflict_alternate", False),
                         "roi_summary": b["roi_summary"],
                     }
                     for b in bundles
@@ -1212,15 +1327,15 @@ def run_agent_pipeline(
 # ---------------------------------------------------------------------
 # Tool 6: dispatch_sponsorship_offer (Dipicu HANYA oleh Approval Endpoint)
 # ---------------------------------------------------------------------
-def _apply_coupon_override_before_dispatch(
+def _apply_package_overrides_before_dispatch(
     bundle: dict[str, Any],
-    event: dict[str, Any],
     brand_info: dict[str, Any],
     valuation_result: dict[str, Any],
     new_include_coupon: bool,
+    new_is_exclusive: bool,
     used_codes: set[str],
 ) -> dict[str, Any]:
-    """Perbarui harga paket (Cara 1) bila EO mengubah toggle kupon di Approval Gate."""
+    """Perbarui harga paket (Cara 1) & opsi eksklusivitas saat diubah di Approval Gate."""
     tiers = valuation_result.get("tiers") or []
     applied_pricing = valuation_result.get("applied_pricing") or {}
     matched_tier = next(
@@ -1234,11 +1349,12 @@ def _apply_coupon_override_before_dispatch(
         tier=matched_tier,
         applied_pricing=applied_pricing,
         include_coupon=new_include_coupon,
-        is_exclusive=bool(bundle.get("is_exclusive", False)),
+        is_exclusive=new_is_exclusive,
     )
 
     update_fields: dict[str, Any] = {
         "include_coupon": new_include_coupon,
+        "is_exclusive": new_is_exclusive,
         "package_price": pricing["package_price"],
         "estimated_claims": pricing["estimated_claims"],
     }
@@ -1249,6 +1365,7 @@ def _apply_coupon_override_before_dispatch(
             candidate_code=None,
             used_codes=used_codes,
         )
+        used_codes.add(str(code))
         update_fields["coupon_code"] = code
         update_fields["discount_offer"] = bundle.get("discount_offer") or (
             "Promo aktivasi khusus pemegang e-ticket (min. belanja berlaku) — opsional"
@@ -1272,7 +1389,10 @@ def dispatch_sponsorship_offer(
     run: dict[str, Any],
     approved_brand_ids: list[str],
     approval_notes: str | None = None,
+    resolved_conflict_winner_id: str | None = None,
     coupon_overrides: dict[str, bool] | None = None,
+    default_include_coupon: bool | None = None,
+    default_is_exclusive: bool | None = None,
 ) -> dict[str, Any]:
     """Tool 6: Tandai bundle disetujui/ditolak & kirim ke proposals/mock_inbox (bila skema 04 siap)."""
     event_id = str(run["event_id"])
@@ -1284,21 +1404,37 @@ def dispatch_sponsorship_offer(
         )
 
     existing_logs = _fetch_agent_logs(run_id)
-    next_step = (max((int(l.get("step_order") or 0) for l in existing_logs), default=0)) + 1
+    next_step = (
+        max((int(l.get("step_order") or 0) for l in existing_logs), default=0)
+    ) + 1
     logger = _RunLogger(run_id, start_step=next_step)
 
     bundle_by_brand = {str(b["brand_id"]): b for b in bundles}
-    valid_approved = [bid for bid in dict.fromkeys(approved_brand_ids) if bid in bundle_by_brand]
+    valid_approved = [
+        bid for bid in dict.fromkeys(approved_brand_ids) if bid in bundle_by_brand
+    ]
     if not valid_approved:
         raise HTTPException(
             status_code=400,
             detail="Tidak ada approved_brand_ids yang cocok dengan activation_bundles pada run ini.",
         )
 
-    # Peta info brand dari snapshot agent_runs
     candidate_map = {
         str(c.get("id")): c for c in (run.get("candidate_brands") or []) if c.get("id")
     }
+
+    if resolved_conflict_winner_id:
+        winner_name = str(
+            (candidate_map.get(resolved_conflict_winner_id) or {}).get("name")
+            or resolved_conflict_winner_id
+        )
+        logger.log(
+            phase="DISPATCH",
+            tool_name="dispatch_sponsorship_offer",
+            status="INFO",
+            message=f"Pemenang konflik dipilih EO: {winner_name}.",
+            metadata={"resolved_conflict_winner_id": resolved_conflict_winner_id},
+        )
 
     # Peringatan konflik eksklusivitas jika manusia menyetujui 2 kompetitor sekaligus
     sub_cat_counter: dict[str, list[str]] = {}
@@ -1329,30 +1465,40 @@ def dispatch_sponsorship_offer(
         },
     )
 
-    # Terapkan toggle kupon dari Approval Gate (jika ada)
+    # Terapkan toggle kupon & eksklusivitas dari Approval Gate (jika ada)
     overrides = coupon_overrides or {}
-    used_codes = {
-        str(b["coupon_code"]) for b in bundles if b.get("coupon_code")
-    }
+    used_codes = {str(b["coupon_code"]) for b in bundles if b.get("coupon_code")}
     valuation_result = run.get("valuation_result") or {}
     for bid in valid_approved:
         b = bundle_by_brand[bid]
-        if bid in overrides and bool(overrides[bid]) != bool(b.get("include_coupon", True)):
-            updated_b = _apply_coupon_override_before_dispatch(
+        target_coupon = overrides.get(
+            bid,
+            default_include_coupon
+            if default_include_coupon is not None
+            else bool(b.get("include_coupon", True)),
+        )
+        target_exclusive = (
+            default_is_exclusive
+            if default_is_exclusive is not None
+            else bool(b.get("is_exclusive", False))
+        )
+        if (target_coupon != bool(b.get("include_coupon", True))) or (
+            target_exclusive != bool(b.get("is_exclusive", False))
+        ):
+            bundle_by_brand[bid] = _apply_package_overrides_before_dispatch(
                 bundle=b,
-                event=event,
                 brand_info=candidate_map.get(bid) or {},
                 valuation_result=valuation_result,
-                new_include_coupon=bool(overrides[bid]),
+                new_include_coupon=target_coupon,
+                new_is_exclusive=target_exclusive,
                 used_codes=used_codes,
             )
-            bundle_by_brand[bid] = updated_b
 
     # Update stok venue_assets di DB (best-effort; hormati constraint allocated_qty <= total_qty)
     venue_assets_db = _fetch_venue_assets(event_id)
     for bid in valid_approved:
         b = bundle_by_brand[bid]
-        for asset in (b.get("allocated_assets") or []):
+        for asset in b.get("allocated_assets") or []:
             code = str(asset.get("asset_code") or "")
             qty = int(asset.get("qty") or 0)
             row = venue_assets_db.get(code)
@@ -1372,7 +1518,7 @@ def dispatch_sponsorship_offer(
                 except SupabaseError:
                     pass
 
-    # Tandai bundle yang tidak dipilih menjadi REJECTED
+    # Tandai bundle yang tidak dipilih (termasuk pesaing yang kalah) menjadi REJECTED
     for bid, b in bundle_by_brand.items():
         if bid not in valid_approved:
             _supabase_request(
@@ -1392,7 +1538,9 @@ def dispatch_sponsorship_offer(
         bundle = bundle_by_brand[bid]
         brand_info = candidate_map.get(bid) or {}
         brand_name = str(brand_info.get("name") or f"Brand {bid[:8]}")
-        recipient_email = str(brand_info.get("sandbox_email") or "sponsor@example.invalid")
+        recipient_email = str(
+            brand_info.get("sandbox_email") or "sponsor@example.invalid"
+        )
         final_bundle_status = "APPROVED"
         proposal_id: str | None = None
 
@@ -1449,10 +1597,14 @@ def dispatch_sponsorship_offer(
                         "proposal_id": proposal_id,
                         "brand_id": bid,
                         "recipient_email": recipient_email,
-                        "subject": f"Penawaran Sponsorship {bundle.get('tier_name')} — {event.get('title')}",
+                        "subject": (
+                            f"Penawaran Sponsorship {bundle.get('tier_name')} — "
+                            f"{event.get('title')}"
+                        ),
                         "body_preview": (
                             f"Paket {_format_rupiah(bundle.get('package_price', 0))} "
-                            f"({len(bundle.get('allocated_assets') or [])} fasilitas). {coupon_note}"
+                            f"({len(bundle.get('allocated_assets') or [])} fasilitas). "
+                            f"{coupon_note}"
                         ),
                         "status": "UNREAD",
                     },
@@ -1472,7 +1624,8 @@ def dispatch_sponsorship_offer(
                     tool_name="dispatch_sponsorship_offer",
                     status="WARNING",
                     message=(
-                        f"Pengiriman ke proposals/mock_inbox untuk {brand_name} belum lengkap: {exc.message}"
+                        f"Pengiriman ke proposals/mock_inbox untuk {brand_name} belum lengkap: "
+                        f"{exc.message}"
                     ),
                 )
 
@@ -1502,7 +1655,10 @@ def dispatch_sponsorship_offer(
         tool_name="dispatch_sponsorship_offer",
         status="SUCCESS" if dispatch_mode == "dispatched_to_inbox" else "WARNING",
         message=status_note,
-        metadata={"dispatch_mode": dispatch_mode, "approved_brand_ids": valid_approved},
+        metadata={
+            "dispatch_mode": dispatch_mode,
+            "approved_brand_ids": valid_approved,
+        },
     )
 
     final_run = _update_agent_run(run_id, {"status": "COMPLETED"})
@@ -1615,6 +1771,7 @@ def get_agent_run_status(run_id: str) -> dict[str, Any]:
 
     return {
         "run_id": valid_run_id,
+        "status": run.get("status"),
         "run": run,
         "logs": logs,
         "bundles": enriched_bundles,
@@ -1642,18 +1799,31 @@ def approve_and_dispatch(
         _validate_uuid(bid, "approved_brand_id")
         for bid in payload.approved_brand_ids
     ]
+    clean_winner_id = (
+        _validate_uuid(payload.resolved_conflict_winner_id, "resolved_conflict_winner_id")
+        if payload.resolved_conflict_winner_id
+        else None
+    )
     clean_overrides = {
         _validate_uuid(k, "coupon_override_brand_id"): bool(v)
         for k, v in payload.coupon_overrides.items()
     }
+
+    notes = payload.approval_notes
+    if clean_winner_id:
+        winner_note = f"Pemenang konflik pilihan EO: {clean_winner_id}"
+        notes = f"{notes} | {winner_note}" if notes else winner_note
 
     try:
         return dispatch_sponsorship_offer(
             run_id=valid_run_id,
             run=run,
             approved_brand_ids=clean_brand_ids,
-            approval_notes=payload.approval_notes,
+            approval_notes=notes,
+            resolved_conflict_winner_id=clean_winner_id,
             coupon_overrides=clean_overrides,
+            default_include_coupon=payload.include_coupon,
+            default_is_exclusive=payload.include_exclusivity,
         )
     except SupabaseError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
