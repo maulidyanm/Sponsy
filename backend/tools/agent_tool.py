@@ -99,6 +99,37 @@ class AgentRunPayload(BaseModel):
         default=False,
         description="True untuk menjalankan di latar belakang (UI polling); False agar langsung selesai.",
     )
+    # Parameter tambahan untuk eksekusi ulang hasil revisi panitia
+    revision_note: str | None = Field(default=None, max_length=1000)
+    parent_run_id: str | None = Field(default=None)
+    revision_parse_source: str | None = Field(default=None)
+    min_budget_max: int | None = Field(default=None, ge=0)
+    max_budget_max: int | None = Field(default=None, ge=0)
+    preferred_categories: list[str] = Field(default_factory=list)
+    preferred_keywords: list[str] = Field(default_factory=list)
+    only_preferred_categories: bool = Field(default=False)
+    excluded_brands: list[str] = Field(default_factory=list)
+
+
+class AgentRevisePayload(BaseModel):
+    revision_note: str = Field(
+        ...,
+        min_length=3,
+        max_length=1000,
+        description="Catatan revisi bebas dari panitia (contoh: 'Tambah kandidat fintech dengan budget > Rp4 jt').",
+    )
+    include_coupon_default: bool | None = Field(
+        default=None,
+        description="State checkbox include_coupon saat ini di UI (akan ditimpa bila teks catatan menyebut kupon).",
+    )
+    is_exclusive: bool | None = Field(
+        default=None,
+        description="State checkbox eksklusivitas saat ini di UI (akan ditimpa bila teks catatan menyebut eksklusif).",
+    )
+    strict_category: bool | None = Field(default=None)
+    use_gemini: bool = Field(default=True)
+    background: bool = Field(default=False)
+
 
 
 class AgentApprovePayload(BaseModel):
@@ -504,6 +535,410 @@ def _estimate_reachable_funding(
 
     return total_projected
 
+# ---------------------------------------------------------------------
+# Parser Catatan Revisi (Gemini + Fallback Deterministik) & Filter Kandidat
+# ---------------------------------------------------------------------
+REVISION_CATEGORY_ALIASES: list[tuple[tuple[str, ...], str]] = [
+    (("fintech", "dompet digital", "pembayaran", "e-wallet", "ewallet", "keuangan", "bank"), "Fintech"),
+    (("skincare", "beauty", "kecantikan", "kosmetik"), "Skincare"),
+    (("fesyen", "fashion", "streetwear", "denim", "pakaian", "apparel", "baju"), "Fesyen"),
+    (("telekomunikasi", "telko", "telco", "provider", "kuota", "internet"), "Telekomunikasi"),
+    (("gaya hidup", "lifestyle", "olahraga", "sport"), "Gaya Hidup"),
+    (("f&b", "fnb", "kuliner", "makanan", "minuman", "kopi", "kafe", "cafe"), "F&B"),
+]
+
+
+def _parse_idr_amount(raw_num: str, unit: str | None) -> int | None:
+    cleaned = raw_num.strip()
+    if not cleaned:
+        return None
+    u = (unit or "").strip().lower()
+    try:
+        if u in ("jt", "juta", "m", "mio"):
+            val = float(cleaned.replace(",", "."))
+            return int(round(val * 1_000_000))
+        if u in ("rb", "ribu", "k"):
+            val = float(cleaned.replace(",", "."))
+            return int(round(val * 1_000))
+        digits = re.sub(r"[^0-9]", "", cleaned)
+        return int(digits) if digits else None
+    except ValueError:
+        return None
+
+
+def _parse_revision_note_deterministic(
+    note: str,
+    old_run: dict[str, Any],
+    event_categories: list[str],
+) -> dict[str, Any]:
+    """Ekstrak parameter revisi secara deterministik (aman saat Gemini offline/kuota habis)."""
+    text = note.strip()
+    lower = text.lower()
+    old_radius = int(old_run.get("search_radius_meters") or 5000)
+
+    preferred_categories: list[str] = []
+    preferred_keywords: list[str] = []
+    for aliases, canonical in REVISION_CATEGORY_ALIASES:
+        matched_tokens = [tok for tok in aliases if re.search(rf"\b{re.escape(tok)}\b", lower)]
+        if matched_tokens:
+            if canonical not in preferred_categories:
+                preferred_categories.append(canonical)
+            for tok in matched_tokens:
+                if tok not in preferred_keywords:
+                    preferred_keywords.append(tok)
+
+    only_preferred = bool(
+        preferred_categories
+        and re.search(r"\b(hanya|cuma|khusus|only|fokus(?:\s+di|\s+ke)?)\b", lower)
+    )
+
+    # Budget min / max (mendukung: > Rp4 jt, >= 4.000.000, minimal 4,5 juta, di bawah 5 jt)
+    min_budget_max: int | None = None
+    max_budget_max: int | None = None
+    min_match = re.search(
+        r"(?:budget|anggaran|dana|nilai|deal)?\s*(?:>=|>|di\s*atas|lebih\s*dari|minimal|min\.?)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d{1,3})*(?:[.,]\d{1,2})?)\s*(jt|juta|rb|ribu|k)?\b",
+        lower,
+    )
+    if min_match:
+        parsed_min = _parse_idr_amount(min_match.group(1), min_match.group(2))
+        if parsed_min and parsed_min >= 100_000:
+            min_budget_max = parsed_min
+
+    max_match = re.search(
+        r"(?:budget|anggaran|dana|nilai|deal)?\s*(?:<=|<|di\s*bawah|kurang\s*dari|maksimal|maks\.?|max\.?)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d{1,3})*(?:[.,]\d{1,2})?)\s*(jt|juta|rb|ribu|k)?\b",
+        lower,
+    )
+    if max_match:
+        parsed_max = _parse_idr_amount(max_match.group(1), max_match.group(2))
+        if parsed_max and parsed_max >= 100_000:
+            max_budget_max = parsed_max
+
+    # Radius (contoh: "radius 15 km", "perluas jadi 12 km", atau "perluas radius")
+    initial_radius_meters: int | None = None
+    rad_match = re.search(
+        r"(?:radius|jarak|jangkauan)\s*(?:jadi|ke|menjadi|max|maksimal|hingga|sampai)?\s*(\d+(?:[.,]\d+)?)\s*(km|m|meter)\b",
+        lower,
+    ) or re.search(r"\b(\d+(?:[.,]\d+)?)\s*(km)\b", lower)
+    if rad_match:
+        raw_r = float(rad_match.group(1).replace(",", "."))
+        unit_r = rad_match.group(2).lower()
+        meters = int(round(raw_r * 1000 if unit_r == "km" else raw_r))
+        initial_radius_meters = max(500, min(50000, meters))
+    elif re.search(r"\b(perluas|lebih\s*jauh|luaskan|lebarkan)\b", lower):
+        initial_radius_meters = min(50000, max(old_radius * 2, old_radius + 5000))
+
+    # Kupon & eksklusivitas (cek negasi terlebih dahulu)
+    include_coupon_default: bool | None = None
+    if re.search(r"\b(tanpa|non[- ]?aktif(?:kan)?|matikan|hapus|hilangkan|no)\s+(?:kode\s+)?(kupon|voucher|diskon|coupon)\b", lower):
+        include_coupon_default = False
+    elif re.search(r"\b(pakai|sertakan|aktif(?:kan)?|tambah|dengan|nyalakan)\s+(?:kode\s+)?(kupon|voucher|coupon)\b", lower):
+        include_coupon_default = True
+
+    is_exclusive: bool | None = None
+    if re.search(r"\b(tanpa|non[- ]?|matikan|hapus|batal(?:kan)?)\s*eksklusif\b", lower):
+        is_exclusive = False
+    elif re.search(r"\b(eksklusif|exclusivity|1[.,]25x)\b", lower):
+        is_exclusive = True
+
+    # Jumlah maksimal sponsor
+    max_bundles: int | None = None
+    count_match = re.search(
+        r"(?:maksimal|maks\.?|max\.?|batasi|jadi|sebanyak)\s*(\d{1,2})\s*(?:brand|merek|sponsor|kandidat|slot|paket)\b",
+        lower,
+    )
+    if count_match:
+        max_bundles = max(1, min(15, int(count_match.group(1))))
+
+    # Brand yang dikecualikan ("jangan Kopi Senja", "hapus BRD-001", "kecuali ...")
+    excluded_brands: list[str] = []
+    for code in re.findall(r"\bBRD-\d+\b", text, flags=re.IGNORECASE):
+        code_up = code.upper()
+        if re.search(rf"(jangan|hapus|buang|keluarkan|kecuali|exclude|tanpa|ganti)\b.{{0,30}}\b{re.escape(code)}\b", text, flags=re.IGNORECASE):
+            if code_up not in excluded_brands:
+                excluded_brands.append(code_up)
+
+    for excl_match in re.finditer(
+        r"\b(?:jangan(?:\s+masukkan|\s+pakai|\s+pilih)?|hapus|buang|keluarkan|kecuali|tanpa|exclude)\s+([a-z0-9][a-z0-9 &'\-]{1,40}?)(?=\s*(?:[,.;]|\bdan\b|\btapi\b|\bfokus\b|\bubah\b|\bganti\b|\bdengan\b|\bradius\b|\bbudget\b|\btanpa\b|\bpakai\b|\bmaksimal\b|\bkupon\b|\beksklusif\b|$))",
+        text,
+        flags=re.IGNORECASE,
+    ):
+        cand = excl_match.group(1).strip()
+        cand_low = cand.lower()
+        if cand_low in ("kupon", "voucher", "diskon", "coupon", "eksklusif", "konflik", "bentrok"):
+            continue
+        if any(cand_low == tok for aliases, _ in REVISION_CATEGORY_ALIASES for tok in aliases):
+            continue
+        if len(cand) >= 3 and cand not in excluded_brands:
+            excluded_brands.append(cand)
+
+    # Strict category: longgarkan bila diminta atau bila meminta kategori di luar target acara
+    strict_category: bool | None = None
+    event_cats_low = {c.strip().lower() for c in event_categories}
+    has_new_category = any(c.lower() not in event_cats_low for c in preferred_categories)
+    if re.search(r"\b(longgar(?:kan)?|semua\s+kategori|bebas\s+kategori|lintas\s+kategori)\b", lower) or (
+        has_new_category and not only_preferred
+    ):
+        strict_category = False
+
+    return {
+        "preferred_categories": preferred_categories,
+        "preferred_keywords": preferred_keywords,
+        "only_preferred_categories": only_preferred,
+        "min_budget_max": min_budget_max,
+        "max_budget_max": max_budget_max,
+        "initial_radius_meters": initial_radius_meters,
+        "strict_category": strict_category,
+        "include_coupon_default": include_coupon_default,
+        "is_exclusive": is_exclusive,
+        "max_bundles": max_bundles,
+        "excluded_brands": excluded_brands,
+        "parse_source": "deterministic_parser",
+    }
+
+
+def _parse_revision_note(
+    note: str,
+    old_run: dict[str, Any],
+    event_categories: list[str],
+    use_gemini: bool = True,
+) -> dict[str, Any]:
+    """Gabungkan hasil parser Gemini (jika aktif) dengan fallback deterministik."""
+    base = _parse_revision_note_deterministic(note, old_run, event_categories)
+    if not use_gemini:
+        return base
+
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return base
+
+    try:
+        from google import genai
+        from google.genai import types
+    except ImportError:
+        return base
+
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+    old_brands = [
+        f"{c.get('brand_code', '')} {c.get('name', '')} ({c.get('category', '')})".strip()
+        for c in (old_run.get("candidate_brands") or [])[:15]
+    ]
+    prompt = (
+        "Kamu adalah parser instruksi revisi untuk agen sponsorship B2B Sponsy. "
+        "Jawab HANYA JSON valid tanpa markdown fence.\n\n"
+        f"Kategori acara saat ini: {event_categories}\n"
+        f"Radius sebelumnya: {old_run.get('search_radius_meters', 5000)} meter\n"
+        f"Daftar kandidat sebelumnya: {old_brands}\n"
+        f"Catatan revisi panitia: \"{note}\"\n\n"
+        "Ekstrak parameter perubahan yang diminta secara eksplisit (isi null jika tidak disebut):\n"
+        "{\n"
+        '  "preferred_categories": ["nama kategori dari: F&B, Skincare, Fesyen, Fintech, Telekomunikasi, Gaya Hidup"],\n'
+        '  "preferred_keywords": ["kata kunci kategori/sub-kategori huruf kecil dari catatan"],\n'
+        '  "only_preferred_categories": false,\n'
+        '  "min_budget_max": 4000000,\n'
+        '  "max_budget_max": null,\n'
+        '  "initial_radius_meters": null,\n'
+        '  "strict_category": null,\n'
+        '  "include_coupon_default": null,\n'
+        '  "is_exclusive": null,\n'
+        '  "max_bundles": null,\n'
+        '  "excluded_brands": ["nama atau brand_code yang diminta dihapus/dihindari"]\n'
+        "}"
+    )
+
+    try:
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                temperature=0.0,
+                response_mime_type="application/json",
+            ),
+        )
+        raw_text = (getattr(response, "text", None) or "").strip()
+        if not raw_text:
+            return base
+        raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.IGNORECASE).strip()
+        parsed = json.loads(raw_text)
+        if not isinstance(parsed, dict):
+            return base
+
+        def _pick_int(key: str, low: int, high: int) -> int | None:
+            val = parsed.get(key)
+            if isinstance(val, (int, float)) and low <= int(val) <= high:
+                return int(val)
+            return base[key]
+
+        def _pick_bool(key: str) -> bool | None:
+            val = parsed.get(key)
+            if isinstance(val, bool):
+                return val
+            return base[key]
+
+        pref_cats = parsed.get("preferred_categories")
+        pref_kws = parsed.get("preferred_keywords")
+        excl = parsed.get("excluded_brands")
+
+        merged = {
+            "preferred_categories": list(
+                dict.fromkeys(
+                    [
+                        *(str(x).strip() for x in (pref_cats if isinstance(pref_cats, list) else []) if str(x).strip()),
+                        *base["preferred_categories"],
+                    ]
+                )
+            ),
+            "preferred_keywords": list(
+                dict.fromkeys(
+                    [
+                        *(str(x).strip().lower() for x in (pref_kws if isinstance(pref_kws, list) else []) if str(x).strip()),
+                        *base["preferred_keywords"],
+                    ]
+                )
+            ),
+            "only_preferred_categories": (
+                bool(parsed["only_preferred_categories"])
+                if isinstance(parsed.get("only_preferred_categories"), bool)
+                else base["only_preferred_categories"]
+            ),
+            "min_budget_max": _pick_int("min_budget_max", 100_000, 1_000_000_000),
+            "max_budget_max": _pick_int("max_budget_max", 100_000, 1_000_000_000),
+            "initial_radius_meters": _pick_int("initial_radius_meters", 500, 50_000),
+            "strict_category": _pick_bool("strict_category"),
+            "include_coupon_default": _pick_bool("include_coupon_default"),
+            "is_exclusive": _pick_bool("is_exclusive"),
+            "max_bundles": _pick_int("max_bundles", 1, 15),
+            "excluded_brands": list(
+                dict.fromkeys(
+                    [
+                        *(str(x).strip() for x in (excl if isinstance(excl, list) else []) if str(x).strip()),
+                        *base["excluded_brands"],
+                    ]
+                )
+            ),
+            "parse_source": f"gemini:{model_name}",
+        }
+        event_cats_low = {c.strip().lower() for c in event_categories}
+        if (
+            merged["strict_category"] is None
+            and any(c.lower() not in event_cats_low for c in merged["preferred_categories"])
+            and not merged["only_preferred_categories"]
+        ):
+            merged["strict_category"] = False
+        return merged
+    except Exception:
+        return base
+
+
+def _apply_revision_candidate_filters(
+    candidates: list[dict[str, Any]],
+    conflict_groups: list[dict[str, Any]],
+    payload: AgentRunPayload,
+    allow_fallback: bool,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], bool]:
+    """Terapkan filter/prioritas hasil revisi tanpa mengubah signature brand_tool.py."""
+    notes: list[str] = []
+    unmet_constraint = False
+    working = list(candidates)
+
+    # 1. Kecualikan brand yang diminta dihapus
+    if payload.excluded_brands:
+        excl_low = [e.strip().lower() for e in payload.excluded_brands if e.strip()]
+        before = len(working)
+        working = [
+            c
+            for c in working
+            if not any(
+                token in str(c.get("name") or "").lower()
+                or token == str(c.get("brand_code") or "").lower()
+                or token == str(c.get("id") or "").lower()
+                for token in excl_low
+            )
+        ]
+        removed = before - len(working)
+        if removed > 0:
+            notes.append(f"{removed} merek dikecualikan ({', '.join(payload.excluded_brands)})")
+
+    # 2. Filter batas budget_max
+    if payload.min_budget_max is not None or payload.max_budget_max is not None:
+        budget_matched = [
+            c
+            for c in working
+            if (payload.min_budget_max is None or int(c.get("budget_max") or 0) >= payload.min_budget_max)
+            and (payload.max_budget_max is None or int(c.get("budget_max") or 0) <= payload.max_budget_max)
+        ]
+        if budget_matched:
+            working = budget_matched
+            if payload.min_budget_max is not None:
+                notes.append(f"filter budget_max >= {_format_rupiah(payload.min_budget_max)} ({len(working)} lolos)")
+            if payload.max_budget_max is not None:
+                notes.append(f"filter budget_max <= {_format_rupiah(payload.max_budget_max)} ({len(working)} lolos)")
+        else:
+            unmet_constraint = True
+            if allow_fallback:
+                working = sorted(
+                    working,
+                    key=lambda c: int(c.get("budget_max") or 0),
+                    reverse=(payload.min_budget_max is not None),
+                )
+                notes.append(
+                    "PERINGATAN: belum ada merek yang memenuhi batas budget revisi; menampilkan alternatif terdekat"
+                )
+            else:
+                working = []
+
+    # 3. Prioritas / filter kategori & kata kunci revisi
+    match_tokens = list(
+        dict.fromkeys(
+            [
+                *(t.strip().lower() for t in payload.preferred_keywords if t.strip()),
+                *(t.strip().lower() for t in payload.preferred_categories if t.strip()),
+            ]
+        )
+    )
+    if match_tokens:
+        preferred: list[dict[str, Any]] = []
+        others: list[dict[str, Any]] = []
+        for c in working:
+            haystack = f"{c.get('category') or ''} {c.get('sub_category') or ''} {c.get('name') or ''}".lower()
+            if any(tok in haystack for tok in match_tokens):
+                preferred.append(c)
+            else:
+                others.append(c)
+
+        if payload.only_preferred_categories:
+            if preferred:
+                working = preferred
+                notes.append(
+                    f"fokus kategori {', '.join(payload.preferred_categories or match_tokens)} ({len(working)} merek)"
+                )
+            else:
+                unmet_constraint = True
+                if allow_fallback:
+                    notes.append(
+                        f"PERINGATAN: tidak ditemukan merek untuk fokus {', '.join(payload.preferred_categories or match_tokens)}; menampilkan opsi tersedia"
+                    )
+                else:
+                    working = []
+        else:
+            if preferred:
+                working = [*preferred, *others]
+                notes.append(
+                    f"{len(preferred)} merek {', '.join(payload.preferred_categories or match_tokens)} diprioritaskan di urutan teratas"
+                )
+            elif not allow_fallback:
+                unmet_constraint = True
+
+    # Sinkronkan conflict_groups dengan kandidat yang masih tersisa
+    valid_ids = {str(c.get("id")) for c in working if c.get("id")}
+    synced_conflicts = []
+    for g in conflict_groups:
+        kept_ids = [str(bid) for bid in (g.get("brand_ids") or []) if str(bid) in valid_ids]
+        if len(kept_ids) >= 2:
+            synced_conflicts.append({**g, "brand_ids": kept_ids})
+
+    return working, synced_conflicts, notes, unmet_constraint
+
 
 # ---------------------------------------------------------------------
 # Generator Kreatif (Gemini SDK + Fallback Deterministik)
@@ -621,6 +1056,7 @@ def _call_gemini_for_bundle_copy(
     audience_summary: dict[str, Any],
     include_coupon: bool,
     roi_summary: dict[str, Any],
+    revision_note: str | None = None,
 ) -> dict[str, Any] | None:
     """Panggil Gemini SDK (google-genai) untuk menghasilkan ide aktivasi & copy personal."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -648,6 +1084,12 @@ def _call_gemini_for_bundle_copy(
         else "JANGAN buat kupon atau diskon. Isi 'discount_offer' dengan null dan 'suggested_coupon_code' dengan null. Fokuskan ide aktivasi pada pengalaman booth & awareness."
     )
 
+    revision_line = (
+        f"Catatan revisi panitia (WAJIB diikuti bila relevan): {revision_note}\n\n"
+        if revision_note
+        else ""
+    )
+
     prompt = (
         "Kamu adalah perancang strategi sponsorship B2B untuk aplikasi Sponsy. "
         "Jawab HANYA dalam format JSON valid tanpa markdown fence.\n\n"
@@ -659,6 +1101,7 @@ def _call_gemini_for_bundle_copy(
         f"Tier: {tier_name} | Fasilitas: {assets_text}.\n"
         f"ROI terhitung sistem (jangan ubah angka): {roi_summary['note']}\n"
         f"Aturan Kupon: {coupon_instruction}\n\n"
+        f"{revision_line}"
         "Format JSON yang wajib dikembalikan:\n"
         "{\n"
         '  "activation_idea": "1-2 kalimat konkret ide aktivasi booth/acara sesuai brand",\n'
@@ -720,6 +1163,7 @@ def generate_activation_bundle(
     include_coupon_overrides: dict[str, bool] | None = None,
     is_exclusive: bool = False,
     use_gemini: bool = True,
+    revision_note: str | None = None,
 ) -> dict[str, Any]:
     """Susun paket lengkap (aset + ide aktivasi + ROI + kupon opsional) lalu simpan ke DB."""
     overrides = include_coupon_overrides or {}
@@ -974,6 +1418,28 @@ def run_agent_pipeline(
             },
         )
 
+        if payload.revision_note:
+            logger.log(
+                phase="REPLAN",
+                status="WARNING",
+                message=(
+                    f"Eksekusi revisi dari run sebelumnya ({payload.parent_run_id or '-'}): "
+                    f"\"{payload.revision_note}\" "
+                    f"(parser: {payload.revision_parse_source or 'deterministic'})."
+                ),
+                metadata={
+                    "parent_run_id": payload.parent_run_id,
+                    "preferred_categories": payload.preferred_categories,
+                    "min_budget_max": payload.min_budget_max,
+                    "max_budget_max": payload.max_budget_max,
+                    "excluded_brands": payload.excluded_brands,
+                    "initial_radius_meters": payload.initial_radius_meters,
+                    "include_coupon_default": payload.include_coupon_default,
+                    "is_exclusive": payload.is_exclusive,
+                },
+            )
+
+
         # ---- TOOL 1: query_audience_db ----
         logger.log(
             phase="TOOL_CALL",
@@ -1045,6 +1511,11 @@ def run_agent_pipeline(
         projected_funding = 0
 
         while True:
+            search_categories = (
+                list(payload.preferred_categories)
+                if payload.only_preferred_categories and payload.preferred_categories
+                else list(dict.fromkeys([*categories, *payload.preferred_categories]))
+            )
             logger.log(
                 phase="TOOL_CALL",
                 tool_name="search_brand_directory",
@@ -1053,11 +1524,15 @@ def run_agent_pipeline(
                     f"Mencari kandidat merek di radius {radius} m "
                     f"(strict_category={strict_cat}, iterasi replan={replan_count})."
                 ),
-                metadata={"radius_meters": radius, "strict_category": strict_cat},
+                metadata={
+                    "radius_meters": radius,
+                    "strict_category": strict_cat,
+                    "categories": search_categories,
+                },
             )
             brand_result = search_brand_directory(
                 city=city,
-                categories=categories,
+                categories=search_categories,
                 radius_meters=radius,
                 venue_lat=event.get("venue_lat"),
                 venue_lng=event.get("venue_lng"),
@@ -1070,8 +1545,19 @@ def run_agent_pipeline(
                 allow_local_fallback=True,
             )
 
-            all_candidates = brand_result.get("candidate_brands") or []
-            conflict_groups = brand_result.get("conflict_groups") or []
+            raw_candidates = brand_result.get("candidate_brands") or []
+            raw_conflicts = brand_result.get("conflict_groups") or []
+            all_candidates, conflict_groups, filter_notes, unmet_revision = (
+                _apply_revision_candidate_filters(
+                    candidates=raw_candidates,
+                    conflict_groups=raw_conflicts,
+                    payload=payload,
+                    allow_fallback=(replan_count >= MAX_REPLAN_ITERATIONS),
+                )
+            )
+            brand_result["candidate_brands"] = all_candidates
+            brand_result["conflict_groups"] = conflict_groups
+
             selected_candidates, conflict_alternates = _pick_candidates_with_conflicts(
                 all_candidates, payload.max_bundles, conflict_groups
             )
@@ -1083,6 +1569,11 @@ def run_agent_pipeline(
                 is_exclusive=payload.is_exclusive,
             )
 
+            filter_suffix = (
+                f" Filter revisi: {'; '.join(filter_notes)}."
+                if filter_notes
+                else ""
+            )
             logger.log(
                 phase="OBSERVATION",
                 tool_name="search_brand_directory",
@@ -1091,6 +1582,7 @@ def run_agent_pipeline(
                     f"Ditemukan {len(all_candidates)} kandidat ({len(conflict_groups)} grup konflik, "
                     f"{len(selected_candidates)} slot utama + {len(conflict_alternates)} opsi pesaing HITL). "
                     f"Potensi dana realistis: {_format_rupiah(projected_funding)} dari target {_format_rupiah(target_fund)}."
+                    f"{filter_suffix}"
                 ),
                 metadata={
                     "brands_source": brand_result.get("brands_source"),
@@ -1099,11 +1591,14 @@ def run_agent_pipeline(
                     "conflict_count": len(conflict_groups),
                     "projected_funding": projected_funding,
                     "radius_meters": radius,
+                    "filter_notes": filter_notes,
                 },
             )
 
-            needs_more_brands = bool(brand_result.get("needs_replan")) or (
-                len(selected_candidates) < min(payload.min_candidates, payload.max_bundles)
+            needs_more_brands = (
+                bool(brand_result.get("needs_replan"))
+                or unmet_revision
+                or (len(selected_candidates) < min(payload.min_candidates, payload.max_bundles))
             )
             short_on_fund = projected_funding < target_fund
 
@@ -1120,7 +1615,9 @@ def run_agent_pipeline(
                     ),
                 )
                 reason_parts = []
-                if needs_more_brands:
+                if unmet_revision:
+                    reason_parts.append("kriteria revisi belum terpenuhi")
+                if len(selected_candidates) < min(payload.min_candidates, payload.max_bundles) or brand_result.get("needs_replan"):
                     reason_parts.append(
                         f"kandidat unik hanya {len(selected_candidates)}"
                     )
@@ -1130,7 +1627,10 @@ def run_agent_pipeline(
                     )
                 next_strict = (
                     False
-                    if (replan_count == MAX_REPLAN_ITERATIONS and short_on_fund)
+                    if (
+                        replan_count == MAX_REPLAN_ITERATIONS
+                        and (short_on_fund or unmet_revision)
+                    )
                     else strict_cat
                 )
                 logger.log(
@@ -1215,6 +1715,7 @@ def run_agent_pipeline(
             include_coupon_overrides=payload.include_coupon_overrides,
             is_exclusive=payload.is_exclusive,
             use_gemini=payload.use_gemini,
+            revision_note=payload.revision_note,
         )
         bundles = bundle_result["bundles"]
         logger.log(
@@ -1250,6 +1751,7 @@ def run_agent_pipeline(
                 ],
             },
         )
+
 
         # ---- TOOL 5: compile_proposal_and_mou (Anggota 4 — aman dengan stub) ----
         proposals: list[dict[str, Any]] = []
@@ -1827,3 +2329,177 @@ def approve_and_dispatch(
         )
     except SupabaseError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+@router.post("/{run_id}/revise", status_code=201)
+def revise_agent_run(
+    run_id: str,
+    payload: AgentRevisePayload,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
+    """POST /api/agent/{run_id}/revise — Parse catatan panitia & jalankan ulang agen dengan run_id baru."""
+    valid_run_id = _validate_uuid(run_id, "run_id")
+    old_run = _fetch_agent_run_or_404(valid_run_id)
+
+    if old_run.get("status") not in ("AWAITING_HUMAN_AUTHORIZATION", "FAILED"):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Revisi hanya bisa dilakukan saat status 'AWAITING_HUMAN_AUTHORIZATION' atau 'FAILED'. "
+                f"Status saat ini: '{old_run.get('status')}'."
+            ),
+        )
+
+    event_id = str(old_run["event_id"])
+    try:
+        event = _fetch_event(event_id)
+    except SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    if not event:
+        raise HTTPException(status_code=404, detail=f"Acara {event_id} tidak ditemukan.")
+
+    clean_note = payload.revision_note.strip()
+    event_categories = event.get("target_categories") or []
+    parsed = _parse_revision_note(
+        note=clean_note,
+        old_run=old_run,
+        event_categories=event_categories,
+        use_gemini=payload.use_gemini,
+    )
+
+    effective_coupon = (
+        parsed["include_coupon_default"]
+        if parsed["include_coupon_default"] is not None
+        else (
+            payload.include_coupon_default
+            if payload.include_coupon_default is not None
+            else True
+        )
+    )
+    effective_exclusive = (
+        parsed["is_exclusive"]
+        if parsed["is_exclusive"] is not None
+        else (
+            payload.is_exclusive
+            if payload.is_exclusive is not None
+            else bool(old_run.get("is_exclusive", False))
+        )
+    )
+    effective_radius = (
+        parsed["initial_radius_meters"]
+        if parsed["initial_radius_meters"] is not None
+        else int(old_run.get("search_radius_meters") or 5000)
+    )
+    effective_strict = (
+        parsed["strict_category"]
+        if parsed["strict_category"] is not None
+        else (
+            payload.strict_category
+            if payload.strict_category is not None
+            else True
+        )
+    )
+    effective_max_bundles = parsed["max_bundles"] or 6
+
+    new_payload = AgentRunPayload(
+        event_id=event_id,
+        initial_radius_meters=effective_radius,
+        is_exclusive=effective_exclusive,
+        include_coupon_default=effective_coupon,
+        strict_category=effective_strict,
+        prefer_cache=True,
+        min_candidates=5,
+        max_bundles=effective_max_bundles,
+        use_gemini=payload.use_gemini,
+        background=payload.background,
+        revision_note=clean_note,
+        parent_run_id=valid_run_id,
+        revision_parse_source=parsed["parse_source"],
+        min_budget_max=parsed["min_budget_max"],
+        max_budget_max=parsed["max_budget_max"],
+        preferred_categories=parsed["preferred_categories"],
+        preferred_keywords=parsed["preferred_keywords"],
+        only_preferred_categories=parsed["only_preferred_categories"],
+        excluded_brands=parsed["excluded_brands"],
+    )
+
+    try:
+        created_rows = _supabase_request(
+            "POST",
+            "agent_runs",
+            payload={
+                "event_id": event_id,
+                "status": "RUNNING",
+                "replan_count": 0,
+                "search_radius_meters": effective_radius,
+                "target_fund": int(event["target_fund"]),
+                "is_exclusive": effective_exclusive,
+            },
+            prefer="return=representation",
+        )
+    except SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    new_run_id = str(created_rows[0]["id"])
+
+    # Catat jejak revisi di run lama tanpa mengubah kolom status (aman dari CHECK constraint)
+    old_logs = _fetch_agent_logs(valid_run_id)
+    next_step = (max((int(l.get("step_order") or 0) for l in old_logs), default=0)) + 1
+    _RunLogger(valid_run_id, start_step=next_step).log(
+        phase="REPLAN",
+        status="WARNING",
+        message=f"Panitia meminta revisi -> dilanjutkan ke run baru {new_run_id}. Catatan: \"{clean_note}\"",
+        metadata={"revision_note": clean_note, "next_run_id": new_run_id},
+    )
+    old_notes = str(old_run.get("approval_notes") or "").strip()
+    stamp = f"[REVISI -> {new_run_id}] {clean_note}"
+    try:
+        _update_agent_run(
+            valid_run_id,
+            {"approval_notes": (f"{old_notes} | {stamp}" if old_notes else stamp)[:2000]},
+        )
+    except SupabaseError:
+        pass
+
+    applied_revision = {
+        "parse_source": parsed["parse_source"],
+        "preferred_categories": parsed["preferred_categories"],
+        "only_preferred_categories": parsed["only_preferred_categories"],
+        "min_budget_max": parsed["min_budget_max"],
+        "max_budget_max": parsed["max_budget_max"],
+        "excluded_brands": parsed["excluded_brands"],
+        "initial_radius_meters": effective_radius,
+        "strict_category": effective_strict,
+        "include_coupon_default": effective_coupon,
+        "is_exclusive": effective_exclusive,
+        "max_bundles": effective_max_bundles,
+    }
+
+    if payload.background:
+        background_tasks.add_task(run_agent_pipeline, new_run_id, event, new_payload)
+        return {
+            "run_id": new_run_id,
+            "previous_run_id": valid_run_id,
+            "event_id": event_id,
+            "status": "RUNNING",
+            "mode": "background",
+            "revision_note": clean_note,
+            "applied_revision": applied_revision,
+        }
+
+    try:
+        result = run_agent_pipeline(new_run_id, event, new_payload)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    return {
+        "run_id": new_run_id,
+        "previous_run_id": valid_run_id,
+        "event_id": event_id,
+        "status": result["run"]["status"],
+        "mode": "sync",
+        "revision_note": clean_note,
+        "applied_revision": applied_revision,
+        **result,
+    }

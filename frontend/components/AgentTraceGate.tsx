@@ -128,6 +128,21 @@ interface LiveAgentBundle {
 interface LiveAgentRunResponse {
   run_id?: string;
   status?: string;
+  previous_run_id?: string;
+  revision_note?: string;
+  applied_revision?: {
+    parse_source?: string;
+    preferred_categories?: string[];
+    only_preferred_categories?: boolean;
+    min_budget_max?: number | null;
+    max_budget_max?: number | null;
+    excluded_brands?: string[];
+    initial_radius_meters?: number;
+    strict_category?: boolean;
+    include_coupon_default?: boolean;
+    is_exclusive?: boolean;
+    max_bundles?: number;
+  };
   run?: {
     id?: string;
     status?: string;
@@ -176,6 +191,7 @@ const DEFAULT_API_BASE = (
 const AGENT_API_PATHS = {
   run: "/api/agent/run",
   approve: (runId: string) => `/api/agent/${encodeURIComponent(runId)}/approve`,
+  revise: (runId: string) => `/api/agent/${encodeURIComponent(runId)}/revise`,
 };
 
 const DEMO_META: LiveRunMeta = {
@@ -757,6 +773,119 @@ async function readApiErrorDetail(
   return fallbackMessage;
 }
 
+function formatRevisionSummary(
+  applied?: LiveAgentRunResponse["applied_revision"],
+): string {
+  if (!applied) return "Parameter revisi diterapkan";
+  const parts: string[] = [];
+  if (applied.preferred_categories?.length) {
+    parts.push(
+      `${applied.only_preferred_categories ? "fokus" : "prioritas"} ${applied.preferred_categories.join(", ")}`,
+    );
+  }
+  if (applied.min_budget_max) {
+    parts.push(`budget >= ${formatRupiah(applied.min_budget_max)}`);
+  }
+  if (applied.max_budget_max) {
+    parts.push(`budget <= ${formatRupiah(applied.max_budget_max)}`);
+  }
+  if (applied.excluded_brands?.length) {
+    parts.push(`kecuali ${applied.excluded_brands.join(", ")}`);
+  }
+  if (applied.initial_radius_meters) {
+    parts.push(`radius ${Math.round((applied.initial_radius_meters / 1000) * 10) / 10} km`);
+  }
+  if (typeof applied.include_coupon_default === "boolean") {
+    parts.push(`kupon ${applied.include_coupon_default ? "AKTIF" : "NONAKTIF"}`);
+  }
+  if (typeof applied.is_exclusive === "boolean") {
+    parts.push(`eksklusif ${applied.is_exclusive ? "AKTIF" : "NONAKTIF"}`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : "Agen dijalankan ulang";
+}
+
+function applyDemoRevision(
+  note: string,
+  currentCoupon: boolean,
+  currentExclusive: boolean,
+  currentMeta: LiveRunMeta,
+): {
+  nextCandidates: HitlCandidate[];
+  nextCoupon: boolean;
+  nextExclusive: boolean;
+  nextMeta: LiveRunMeta;
+  summary: string;
+} {
+  const lower = note.toLowerCase();
+  let working = [...DEMO_CANDIDATES];
+  let nextCoupon = currentCoupon;
+  let nextExclusive = currentExclusive;
+  let nextRadius = currentMeta.finalRadiusKm;
+  const changes: string[] = [];
+
+  if (/\b(tanpa|matikan|hapus|non[- ]?aktif)\s+(?:kode\s+)?(kupon|voucher|diskon)\b/.test(lower)) {
+    nextCoupon = false;
+    changes.push("kupon NONAKTIF");
+  } else if (/\b(pakai|sertakan|aktif(?:kan)?|dengan)\s+(?:kode\s+)?(kupon|voucher)\b/.test(lower)) {
+    nextCoupon = true;
+    changes.push("kupon AKTIF");
+  }
+
+  if (/\b(tanpa|non[- ]?|matikan|hapus)\s*eksklusif\b/.test(lower)) {
+    nextExclusive = false;
+    changes.push("eksklusif NONAKTIF");
+  } else if (/\b(eksklusif|1[.,]25x)\b/.test(lower)) {
+    nextExclusive = true;
+    changes.push("eksklusif AKTIF");
+  }
+
+  const budgetMatch = lower.match(/(?:>=|>|di\s*atas|minimal|min\.?)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(jt|juta|rb|ribu)?\b/);
+  if (budgetMatch) {
+    const num = Number(budgetMatch[1].replace(",", "."));
+    const mult = budgetMatch[2]?.startsWith("jt") || budgetMatch[2]?.startsWith("juta")
+      ? 1_000_000
+      : budgetMatch[2]?.startsWith("rb") || budgetMatch[2]?.startsWith("ribu")
+        ? 1_000
+        : 1;
+    const minVal = Math.round(num * mult);
+    const filtered = working.filter((c) => c.budget_max >= minVal);
+    if (filtered.length > 0) {
+      working = filtered;
+      changes.push(`budget >= ${formatRupiah(minVal)}`);
+    }
+  }
+
+  const radMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*km\b/);
+  if (radMatch) {
+    nextRadius = Math.max(1, Math.min(50, Number(radMatch[1].replace(",", "."))));
+    changes.push(`radius ${nextRadius} km`);
+  }
+
+  const excluded = working.filter((c) =>
+    new RegExp(`(jangan|hapus|buang|kecuali)\\s+${c.name.split(" ")[0].toLowerCase()}`).test(lower),
+  );
+  if (excluded.length > 0 && excluded.length < working.length) {
+    const exclIds = new Set(excluded.map((e) => e.id));
+    working = working.filter((c) => !exclIds.has(c.id));
+    changes.push(`kecuali ${excluded.map((e) => e.name).join(", ")}`);
+  }
+
+  const nextMeta: LiveRunMeta = {
+    ...currentMeta,
+    replanCount: currentMeta.replanCount + 1,
+    finalRadiusKm: nextRadius,
+    totalCandidates: working.length,
+  };
+
+  return {
+    nextCandidates: working,
+    nextCoupon,
+    nextExclusive,
+    nextMeta,
+    summary: changes.length > 0 ? changes.join(" · ") : "simulasi dijalankan ulang",
+  };
+}
+
 export default function AgentTraceGate({
   apiBaseUrl = DEFAULT_API_BASE,
   eventId = null,
@@ -1107,44 +1236,155 @@ export default function AgentTraceGate({
     });
   }
 
-  function handleRequestRevision() {
-    if (isApprovedLocked) return;
+    async function handleRequestRevision() {
+    if (isApprovedLocked || isCallingApi) return;
 
     const trimmed = revisionNote.trim();
-    if (!trimmed) {
-      setErrorMsg("Tuliskan catatan revisi singkat sebelum mengulang agen.");
+    if (trimmed.length < 3) {
+      setErrorMsg("Tuliskan catatan revisi minimal 3 karakter sebelum menjalankan ulang agen.");
       return;
     }
-    const nowTime = new Date().toLocaleTimeString("id-ID", {
-      hour12: false,
-    });
+
     setErrorMsg(null);
-    setGateStatus("rejected");
+    const nowTime = new Date().toLocaleTimeString("id-ID", { hour12: false });
+
+    // MODE LIVE: jalankan ulang agen di backend & Supabase
+    if (!isPreview && activeRunId && !activeRunId.startsWith("demo-")) {
+      stopReplayTimer();
+      setIsCallingApi(true);
+      setStatusMsg(null);
+      setNodes((prev) =>
+        prev.map((n) =>
+          n.code === "06"
+            ? { ...n, subtitle: "Menjalankan ulang agen...", durationLabel: "Revisi", status: "running" }
+            : n,
+        ),
+      );
+
+      try {
+        const res = await fetch(`${baseUrl}${AGENT_API_PATHS.revise(activeRunId)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            revision_note: trimmed,
+            include_coupon_default: includeCoupon,
+            is_exclusive: includeExclusivity,
+            use_gemini: true,
+            background: false,
+          }),
+        });
+        if (!res.ok) {
+          const detail = await readApiErrorDetail(
+            res,
+            `Revisi gagal (status ${res.status}) di ${AGENT_API_PATHS.revise(activeRunId)}.`,
+          );
+          throw new Error(detail);
+        }
+
+        const data = (await res.json()) as LiveAgentRunResponse;
+        const mapped = mapLiveResponseToGateState(data);
+        const resolvedRunId = data.run_id ?? data.run?.id ?? activeRunId;
+
+        setActiveRunId(resolvedRunId);
+        onRunCreated?.(resolvedRunId);
+        setSelectedConflictWinnerId(null);
+        setLiveMeta(mapped.meta);
+        setCandidates(mapped.candidates);
+        setNodes(mapped.nodes);
+        setTrace(mapped.trace);
+        setGateStatus(
+          mapped.runStatus === "COMPLETED"
+            ? "approved"
+            : mapped.runStatus === "FAILED"
+              ? "rejected"
+              : "waiting_hitl",
+        );
+
+        if (typeof data.applied_revision?.include_coupon_default === "boolean") {
+          setIncludeCoupon(data.applied_revision.include_coupon_default);
+        }
+        if (typeof data.applied_revision?.is_exclusive === "boolean") {
+          setIncludeExclusivity(data.applied_revision.is_exclusive);
+        }
+
+        setRevisionNote("");
+        setShowRevisionInput(false);
+        setStatusMsg(
+          `Revisi selesai dijalankan (run baru: ${resolvedRunId}) — ${formatRevisionSummary(data.applied_revision)}.`,
+        );
+      } catch (err) {
+        setGateStatus("rejected");
+        setNodes((prev) =>
+          prev.map((n) =>
+            n.code === "06"
+              ? { ...n, subtitle: "Revisi gagal dikirim", durationLabel: nowTime, status: "rejected" }
+              : n,
+          ),
+        );
+        setErrorMsg(
+          err instanceof Error ? err.message : "Gagal menjalankan ulang agen untuk revisi.",
+        );
+      } finally {
+        setIsCallingApi(false);
+      }
+      return;
+    }
+
+    // MODE PRATINJAU (DEMO): perbarui shortlist demo secara lokal agar stage demo tetap jalan offline
+    const demoRev = applyDemoRevision(trimmed, includeCoupon, includeExclusivity, liveMeta);
+    setCandidates(demoRev.nextCandidates);
+    setIncludeCoupon(demoRev.nextCoupon);
+    setIncludeExclusivity(demoRev.nextExclusive);
+    setLiveMeta(demoRev.nextMeta);
+    if (
+      selectedConflictWinnerId &&
+      !demoRev.nextCandidates.some((c) => c.id === selectedConflictWinnerId)
+    ) {
+      setSelectedConflictWinnerId(null);
+    }
+    setGateStatus("waiting_hitl");
     setNodes((prev) =>
-      prev.map((n) =>
-        n.code === "06"
-          ? {
-              ...n,
-              subtitle: "Dikembalikan untuk revisi",
-              durationLabel: nowTime,
-              status: "rejected",
-            }
-          : n,
-      ),
+      prev.map((n) => {
+        if (n.code === "03") {
+          return {
+            ...n,
+            subtitle: `Replan ${demoRev.nextMeta.replanCount}x (revisi panitia)`,
+            durationLabel: `${demoRev.nextMeta.replanCount}x`,
+            status: "replan",
+          };
+        }
+        if (n.code === "06") {
+          return {
+            ...n,
+            subtitle: "Revisi selesai · menunggu persetujuan",
+            durationLabel: "Tertahan",
+            status: "waiting_hitl",
+          };
+        }
+        return n;
+      }),
     );
     setTrace((prev) => [
       ...prev,
       {
         id: `tr-rev-${Date.now()}`,
-        nodeCode: "06",
+        nodeCode: "03",
         timestamp: nowTime,
         level: "warn",
-        title: "Panitia meminta revisi shortlist",
-        detail: `Catatan: "${trimmed}"`,
+        title: "Simulasi revisi dijalankan ulang (Mode Pratinjau)",
+        detail: `Catatan: "${trimmed}" → ${demoRev.summary}.`,
+      },
+      {
+        id: `tr-rev-gate-${Date.now() + 1}`,
+        nodeCode: "06",
+        timestamp: nowTime,
+        level: "gate",
+        title: "Kembali ke HITL Gate",
+        detail: `${demoRev.nextCandidates.length} kandidat tersisa setelah revisi. Silakan tinjau & setujui.`,
       },
     ]);
     setStatusMsg(
-      "Catatan revisi tercatat di log trace. Ubah pilihan atau jalankan ulang trace saat siap.",
+      `Simulasi revisi diterapkan (${demoRev.summary}). Untuk eksekusi agen asli ke backend & Supabase, simpan acara di Tab 01/ lalu klik Live.`,
     );
     setRevisionNote("");
     setShowRevisionInput(false);
@@ -1815,7 +2055,7 @@ export default function AgentTraceGate({
               </div>
 
               {/* Revision input */}
-              {showRevisionInput && !isApprovedLocked && (
+                            {showRevisionInput && !isApprovedLocked && (
                 <div className="rounded-xl border border-[#272D40] bg-[#0B0D13] p-3">
                   <label className="block text-[11px] font-medium text-[#CBD5E1]">
                     Catatan revisi untuk agen / tim panitia
@@ -1824,16 +2064,28 @@ export default function AgentTraceGate({
                     <input
                       type="text"
                       value={revisionNote}
+                      disabled={isCallingApi}
                       onChange={(e) => setRevisionNote(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !isCallingApi) {
+                          void handleRequestRevision();
+                        }
+                      }}
                       placeholder="Contoh: Tambah kandidat fintech dengan budget > Rp4 jt"
-                      className="flex-1 rounded-xl border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none placeholder:text-[#64748B] focus:border-[#3B82F6]"
+                      className="flex-1 rounded-xl border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none placeholder:text-[#64748B] focus:border-[#3B82F6] disabled:opacity-50"
                     />
                     <button
                       type="button"
-                      onClick={handleRequestRevision}
-                      className="rounded-xl border border-[#FB7185]/45 bg-[#FB7185]/15 px-3.5 py-2 text-xs font-semibold text-[#FDA4AF] transition hover:bg-[#FB7185]/25"
+                      disabled={isCallingApi}
+                      onClick={() => void handleRequestRevision()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#FB7185]/45 bg-[#FB7185]/15 px-3.5 py-2 text-xs font-semibold text-[#FDA4AF] transition hover:bg-[#FB7185]/25 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      Kirim Revisi
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${isCallingApi ? "animate-spin" : ""}`}
+                      />
+                      <span>
+                        {isCallingApi ? "Menjalankan..." : "Kirim & Jalankan Ulang"}
+                      </span>
                     </button>
                   </div>
                 </div>
