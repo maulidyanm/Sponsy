@@ -1,424 +1,436 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  ArrowUpRight,
+  Bot,
+  Check,
+  CheckCircle2,
+  Clock,
+  Compass,
+  Database,
+  FileText,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Tag,
+  XCircle,
+} from "lucide-react";
 
-export type AgentRunStatus =
-  | "PENDING"
-  | "RUNNING"
-  | "REPLANNING"
-  | "AWAITING_HUMAN_AUTHORIZATION"
-  | "APPROVED_DISPATCHING"
-  | "COMPLETED"
-  | "FAILED";
+export type AgentNodeStatus =
+  | "idle"
+  | "running"
+  | "done"
+  | "replan"
+  | "waiting_hitl"
+  | "approved"
+  | "rejected";
 
-export type ProposalStatus = "DRAFT" | "DISPATCHED" | "ACCEPTED" | "DECLINED";
-
-export interface AgentLogEntry {
+export interface AgentPipelineNode {
   id: string;
-  step_number?: number;
-  tool_name: string;
-  status: string;
-  message: string;
-  payload_summary?: Record<string, unknown> | null;
-  duration_ms?: number | null;
-  created_at: string;
+  code: string;
+  title: string;
+  subtitle: string;
+  durationLabel: string;
+  status: AgentNodeStatus;
 }
 
-export interface FitBreakdown {
-  demografi: number;
-  kategori: number;
-  anggaran: number;
-  radius: number;
+export interface AgentTraceEntry {
+  id: string;
+  nodeCode: string;
+  timestamp: string;
+  level: "info" | "warn" | "success" | "gate";
+  title: string;
+  detail: string;
 }
 
-export interface MatchedBrandCandidate {
-  brand_id: string;
+export interface HitlCandidate {
+  id: string;
+  brand_code: string;
   name: string;
   category: string;
   sub_category: string;
-  distance_km: number;
-  budget_range: [number, number];
   fit_score: number;
-  fit_breakdown: FitBreakdown;
-  reason: string;
+  distance_km: number;
+  budget_min: number;
+  budget_max: number;
+  matched_tier: "Title Partner" | "Activation Partner" | "Community Supporter";
+  base_deal: number;
+  has_conflict: boolean;
+  conflict_sub_category: string | null;
+  recommended: boolean;
+  sandbox_email: string;
+  awareness_value?: number;
+  conversion_value?: number;
+  asset_value?: number;
 }
 
-export interface ConflictGroup {
-  sub_category: string;
-  brand_ids: string[];
-  message: string;
-}
-
-export interface AllocatedAsset {
-  asset_code: string;
-  qty: number;
-}
-
-export interface ActivationBundle {
-  bundle_id: string;
-  brand_id: string;
-  tier_name: string;
-  package_price: number;
-  discount_offer: string;
-  coupon_code: string;
-  estimated_claims: number;
-  allocated_assets: AllocatedAsset[];
-}
-
-export interface DraftProposal {
-  proposal_id: string;
-  brand_id: string;
-  proposal_pdf_url: string;
-  mou_pdf_url: string;
-  status: ProposalStatus;
-}
-
-export interface DispatchedInboxEntry {
-  proposal_id: string;
-  brand_name: string;
-  status: ProposalStatus;
-}
-
-export interface AgentRunResponse {
-  run_id: string;
-  event_id: string;
-  status: AgentRunStatus;
-  replan_count?: number;
-  radius_meters?: number;
-  min_fit_score?: number;
-  agent_logs: AgentLogEntry[];
-  candidates?: MatchedBrandCandidate[];
-  conflict_groups?: ConflictGroup[];
-  bundles?: ActivationBundle[];
-  proposals?: DraftProposal[];
-  dispatched_inbox?: DispatchedInboxEntry[];
-  approval_notes?: string | null;
-  error_message?: string | null;
-  created_at?: string;
-  updated_at?: string;
+export interface ApprovedShortlistPayload {
+  runId: string;
+  includeCoupon: boolean;
+  includeExclusivity: boolean;
+  resolvedConflictWinnerId: string | null;
+  approvedCandidates: HitlCandidate[];
+  approvedAt: string;
 }
 
 export interface AgentTraceGateProps {
-  /** URL backend FastAPI (default NEXT_PUBLIC_API_URL atau localhost:8000) */
   apiBaseUrl?: string;
-  /** Event ID aktif dari Modul 01 */
   eventId?: string | null;
-  /** Opsional: tampilkan nama acara aktif */
-  eventTitle?: string | null;
-  /** Opsional: tampilkan target dana acara aktif */
+  runId?: string | null;
+  eventName?: string | null;
+  eventCity?: string | null;
   targetFund?: number | null;
-  /** Opsional: langsung muat run yang sudah ada */
-  initialRunId?: string | null;
-  /** Opsional: langsung tampilkan state run dari parent */
-  initialRunData?: AgentRunResponse | null;
-  /** Dipanggil ketika run asli (non-pratinjau) mulai/berubah status */
-  onRunReady?: (data: AgentRunResponse) => void;
+  onRunCreated?: (runId: string) => void;
+  onApproved?: (payload: ApprovedShortlistPayload) => void;
+  onNextStep?: () => void;
+  onPreviewChange?: (active: boolean) => void;
+}
+
+interface LiveRunMeta {
+  replanCount: number;
+  initialRadiusKm: number;
+  finalRadiusKm: number;
+  totalCandidates: number;
+  avgCpa: number | null;
+  exclMult: number;
+}
+
+interface LiveAgentLog {
+  id?: string;
+  step_order?: number;
+  phase?: string;
+  tool_name?: string | null;
+  status?: string;
+  message?: string;
+  metadata_json?: Record<string, unknown>;
+  created_at?: string;
+}
+
+interface LiveAgentBundle {
+  id?: string;
+  brand_id: string;
+  brand_name?: string;
+  brand_code?: string;
+  tier_name: string;
+  package_price: number;
+  is_exclusive?: boolean;
+  include_coupon?: boolean;
+  has_conflict?: boolean;
+  fit_score?: number;
+}
+
+interface LiveAgentRunResponse {
+  run_id?: string;
+  status?: string;
+  previous_run_id?: string;
+  revision_note?: string;
+  applied_revision?: {
+    parse_source?: string;
+    preferred_categories?: string[];
+    only_preferred_categories?: boolean;
+    min_budget_max?: number | null;
+    max_budget_max?: number | null;
+    excluded_brands?: string[];
+    initial_radius_meters?: number;
+    strict_category?: boolean;
+    include_coupon_default?: boolean;
+    is_exclusive?: boolean;
+    max_bundles?: number;
+  };
+  run?: {
+    id?: string;
+    status?: string;
+    replan_count?: number;
+    search_radius_meters?: number;
+    audience_summary?: { total_attendees?: number };
+    valuation_result?: {
+      applied_pricing?: {
+        exclusivity_multiplier?: number;
+        avg_cpa?: number;
+      };
+      tiers?: Array<{
+        tier_name?: string;
+        awareness_value?: number;
+        conversion_value?: number;
+        asset_value?: number;
+      }>;
+    };
+    candidate_brands?: Array<{
+      id: string;
+      brand_code?: string;
+      name?: string;
+      category?: string;
+      sub_category?: string;
+      fit_score?: number;
+      distance_km?: number;
+      budget_min?: number;
+      budget_max?: number;
+      has_conflict?: boolean;
+      conflict_sub_category?: string | null;
+      sandbox_email?: string;
+    }>;
+    conflict_groups?: Array<{
+      sub_category?: string;
+      recommended_brand_id?: string;
+    }>;
+  };
+  logs?: LiveAgentLog[];
+  bundles?: LiveAgentBundle[];
 }
 
 const DEFAULT_API_BASE = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 ).replace(/\/$/, "");
 
-const ACTIVE_POLL_STATUSES = new Set<AgentRunStatus>([
-  "PENDING",
-  "RUNNING",
-  "REPLANNING",
-  "APPROVED_DISPATCHING",
-]);
-
-const STATUS_META: Record<
-  AgentRunStatus,
-  { label: string; className: string; desc: string }
-> = {
-  PENDING: {
-    label: "PENDING",
-    className: "bg-slate-100 text-slate-700 border-slate-200",
-    desc: "Menunggu giliran eksekusi orkestrator agen.",
-  },
-  RUNNING: {
-    label: "RUNNING",
-    className: "bg-sky-100 text-sky-800 border-sky-200",
-    desc: "Agen sedang memanggil tool secara berurutan.",
-  },
-  REPLANNING: {
-    label: "REPLANNING",
-    className: "bg-amber-100 text-amber-800 border-amber-200",
-    desc: "Self-correction loop aktif: memperluas radius atau menyesuaikan batas fit score.",
-  },
-  AWAITING_HUMAN_AUTHORIZATION: {
-    label: "AWAITING_HUMAN_AUTHORIZATION",
-    className: "bg-amber-100 text-amber-900 border-amber-300",
-    desc: "Berhenti di Checkpoint HITL. Tool 6 terkunci sampai panitia menyetujui kandidat.",
-  },
-  APPROVED_DISPATCHING: {
-    label: "APPROVED_DISPATCHING",
-    className: "bg-sky-100 text-sky-800 border-sky-200",
-    desc: "Menjalankan Tool 6 (dispatch_sponsorship_offer) ke Mock Sponsor Inbox.",
-  },
-  COMPLETED: {
-    label: "COMPLETED",
-    className: "bg-emerald-100 text-emerald-800 border-emerald-200",
-    desc: "Seluruh penawaran terpilih berhasil dikirim ke Mock Sponsor Inbox.",
-  },
-  FAILED: {
-    label: "FAILED",
-    className: "bg-rose-100 text-rose-800 border-rose-200",
-    desc: "Eksekusi agen berhenti karena kesalahan sistem atau API.",
-  },
+const AGENT_API_PATHS = {
+  run: "/api/agent/run",
+  approve: (runId: string) => `/api/agent/${encodeURIComponent(runId)}/approve`,
+  revise: (runId: string) => `/api/agent/${encodeURIComponent(runId)}/revise`,
 };
 
-const PROPOSAL_STATUS_STYLE: Record<ProposalStatus, string> = {
-  DRAFT: "bg-slate-100 text-slate-700",
-  DISPATCHED: "bg-sky-100 text-sky-800",
-  ACCEPTED: "bg-emerald-100 text-emerald-800",
-  DECLINED: "bg-rose-100 text-rose-800",
+const DEMO_META: LiveRunMeta = {
+  replanCount: 1,
+  initialRadiusKm: 5,
+  finalRadiusKm: 10,
+  totalCandidates: 6,
+  avgCpa: 11_000,
+  exclMult: 1.25,
 };
 
-const TOOL_LABELS: Record<string, string> = {
-  query_audience_db: "Tool 1 · query_audience_db",
-  calculate_sponsorship_tiers: "Tool 2 · calculate_sponsorship_tiers",
-  search_brand_directory: "Tool 3 · search_brand_directory",
-  generate_activation_bundle: "Tool 4 · generate_activation_bundle",
-  compile_proposal_and_mou: "Tool 5 · compile_proposal_and_mou",
-  dispatch_sponsorship_offer: "Tool 6 · dispatch_sponsorship_offer",
-};
-
-// Dataset pratinjau lokal selaras docs/contracts.md & angka dry-run Modul 01
-const PREVIEW_CANDIDATES: MatchedBrandCandidate[] = [
+const DEMO_CANDIDATES: HitlCandidate[] = [
   {
-    brand_id: "uuid-brand-3",
-    name: "Temu Rasa Kuliner (Sintetis)",
+    id: "uuid-brand-3",
+    brand_code: "BRD-003",
+    name: "Temu Rasa Kuliner",
     category: "F&B",
     sub_category: "kuliner_modern",
-    distance_km: 1.9,
-    budget_range: [8_000_000, 12_500_000],
     fit_score: 86.3,
-    fit_breakdown: { demografi: 89, kategori: 90, anggaran: 84, radius: 80 },
-    reason: "Menu sharing cocok untuk pengunjung 21-25 thn di sekitar Simpang Lima.",
+    distance_km: 1.9,
+    budget_min: 8_000_000,
+    budget_max: 12_500_000,
+    matched_tier: "Title Partner",
+    base_deal: 10_192_500,
+    awareness_value: 2_362_500,
+    conversion_value: 1_980_000,
+    asset_value: 5_850_000,
+    has_conflict: false,
+    conflict_sub_category: null,
+    recommended: true,
+    sandbox_email: "partnership+temurasa@sponsy.sandbox",
   },
   {
-    brand_id: "uuid-brand-1",
-    name: "Kopi Senja Nusantara (Sintetis)",
+    id: "uuid-brand-1",
+    brand_code: "BRD-001",
+    name: "Kopi Senja Nusantara",
     category: "F&B",
     sub_category: "kedai_kopi",
-    distance_km: 1.4,
-    budget_range: [4_000_000, 8_000_000],
     fit_score: 88.5,
-    fit_breakdown: { demografi: 92, kategori: 90, anggaran: 85, radius: 82 },
-    reason: "Target usia 20-26 tahun sesuai 72% profil audiens festival musik.",
+    distance_km: 1.4,
+    budget_min: 4_000_000,
+    budget_max: 8_000_000,
+    matched_tier: "Activation Partner",
+    base_deal: 5_250_000,
+    awareness_value: 1_050_000,
+    conversion_value: 1_050_000,
+    asset_value: 3_150_000,
+    has_conflict: true,
+    conflict_sub_category: "kedai_kopi",
+    recommended: true,
+    sandbox_email: "brand+kopisenja@sponsy.sandbox",
   },
   {
-    brand_id: "uuid-brand-2",
-    name: "Kopi Rindu Kala (Sintetis)",
+    id: "uuid-brand-2",
+    brand_code: "BRD-002",
+    name: "Kopi Rindu Kala",
     category: "F&B",
     sub_category: "kedai_kopi",
-    distance_km: 2.6,
-    budget_range: [3_500_000, 6_000_000],
     fit_score: 82.0,
-    fit_breakdown: { demografi: 85, kategori: 88, anggaran: 78, radius: 74 },
-    reason: "Aktif di acara komunitas kopi & musik indie Semarang.",
+    distance_km: 2.6,
+    budget_min: 3_500_000,
+    budget_max: 6_000_000,
+    matched_tier: "Activation Partner",
+    base_deal: 4_500_000,
+    awareness_value: 950_000,
+    conversion_value: 900_000,
+    asset_value: 2_650_000,
+    has_conflict: true,
+    conflict_sub_category: "kedai_kopi",
+    recommended: false,
+    sandbox_email: "collab+kopirindu@sponsy.sandbox",
   },
   {
-    brand_id: "uuid-brand-4",
-    name: "Surya Denim Lokal (Sintetis)",
+    id: "uuid-brand-6",
+    brand_code: "BRD-006",
+    name: "GlowNara Skincare",
+    category: "Skincare",
+    sub_category: "skincare_lokal",
+    fit_score: 70.8,
+    distance_km: 3.2,
+    budget_min: 3_000_000,
+    budget_max: 6_000_000,
+    matched_tier: "Activation Partner",
+    base_deal: 4_800_000,
+    awareness_value: 1_000_000,
+    conversion_value: 1_000_000,
+    asset_value: 2_800_000,
+    has_conflict: false,
+    conflict_sub_category: null,
+    recommended: true,
+    sandbox_email: "brand+glownara@sponsy.sandbox",
+  },
+  {
+    id: "uuid-brand-4",
+    brand_code: "BRD-004",
+    name: "Surya Denim Lokal",
     category: "Fesyen",
-    sub_category: "streetwear",
-    distance_km: 5.8,
-    budget_range: [2_000_000, 4_000_000],
-    fit_score: 76.4,
-    fit_breakdown: { demografi: 84, kategori: 76, anggaran: 80, radius: 60 },
-    reason: "Ditemukan setelah perluasan radius ke 10.000 m; minat streetwear 43,4%.",
+    sub_category: "streetwear_lokal",
+    fit_score: 68.6,
+    distance_km: 5.7,
+    budget_min: 2_000_000,
+    budget_max: 4_000_000,
+    matched_tier: "Community Supporter",
+    base_deal: 2_700_000,
+    awareness_value: 600_000,
+    conversion_value: 600_000,
+    asset_value: 1_500_000,
+    has_conflict: false,
+    conflict_sub_category: null,
+    recommended: true,
+    sandbox_email: "promo+suryadenim@sponsy.sandbox",
   },
   {
-    brand_id: "uuid-brand-5",
-    name: "KilasPay Dompet Digital (Sintetis)",
+    id: "uuid-brand-5",
+    brand_code: "BRD-005",
+    name: "KilasPay Dompet Digital",
     category: "Fintech",
-    sub_category: "e_wallet",
+    sub_category: "dompet_digital",
+    fit_score: 65.4,
     distance_km: 4.1,
-    budget_range: [2_000_000, 4_500_000],
-    fit_score: 74.8,
-    fit_breakdown: { demografi: 78, kategori: 72, anggaran: 82, radius: 66 },
-    reason: "Mendukung promo cashback tiket & transaksi QRIS di area booth.",
+    budget_min: 2_000_000,
+    budget_max: 4_500_000,
+    matched_tier: "Community Supporter",
+    base_deal: 2_700_000,
+    awareness_value: 600_000,
+    conversion_value: 600_000,
+    asset_value: 1_500_000,
+    has_conflict: false,
+    conflict_sub_category: null,
+    recommended: true,
+    sandbox_email: "marketing+kilaspay@sponsy.sandbox",
   },
 ];
 
-const PREVIEW_CONFLICTS: ConflictGroup[] = [
+const INITIAL_DEMO_NODES: AgentPipelineNode[] = [
   {
-    sub_category: "kedai_kopi",
-    brand_ids: ["uuid-brand-1", "uuid-brand-2"],
-    message:
-      "Terdeteksi 2 merek kedai kopi yang bersaing; perlu validasi eksklusivitas sebelum pengiriman.",
+    id: "node-1",
+    code: "01",
+    title: "Ingest & Valuasi",
+    subtitle: "1.500 profil anonim · CPM/CPA",
+    durationLabel: "0,4 dtk",
+    status: "done",
+  },
+  {
+    id: "node-2",
+    code: "02",
+    title: "Matching Merek",
+    subtitle: "Radius awal 5 km · bobot 30/20/20/15/15",
+    durationLabel: "1,1 dtk",
+    status: "done",
+  },
+  {
+    id: "node-3",
+    code: "03",
+    title: "Self-Correction",
+    subtitle: "Replan 1x: 5 km → 10 km",
+    durationLabel: "0,9 dtk",
+    status: "replan",
+  },
+  {
+    id: "node-4",
+    code: "04",
+    title: "Cek Eksklusivitas",
+    subtitle: "1 bentrok sub-kategori kedai_kopi",
+    durationLabel: "0,3 dtk",
+    status: "done",
+  },
+  {
+    id: "node-5",
+    code: "05",
+    title: "Draft Proposal",
+    subtitle: "Pitch personal · siap kupon CPA",
+    durationLabel: "1,6 dtk",
+    status: "done",
+  },
+  {
+    id: "node-6",
+    code: "06",
+    title: "HITL Gate",
+    subtitle: "Menunggu keputusan panitia",
+    durationLabel: "Tertahan",
+    status: "waiting_hitl",
   },
 ];
 
-const PREVIEW_BUNDLES: ActivationBundle[] = [
+const INITIAL_DEMO_TRACE: AgentTraceEntry[] = [
   {
-    bundle_id: "uuid-bundle-3",
-    brand_id: "uuid-brand-3",
-    tier_name: "Title Partner",
-    package_price: 10_192_500,
-    discount_offer: "Voucher paket berdua Rp25.000 khusus pemegang e-ticket",
-    coupon_code: "SPONSY-TEMURASA-25",
-    estimated_claims: 180,
-    allocated_assets: [
-      { asset_code: "BOOTH-MAIN-3X3", qty: 1 },
-      { asset_code: "STAGE-BRANDING", qty: 1 },
-      { asset_code: "MC-ADLIB", qty: 1 },
-      { asset_code: "ETICKET-BANNER", qty: 1 },
-    ],
+    id: "tr-1",
+    nodeCode: "01",
+    timestamp: "22:14:02",
+    level: "info",
+    title: "Dataset audiens terverifikasi anonim",
+    detail:
+      "1.500 baris dibaca tanpa PII/gender. Dominan usia 21–25 thn (55%), minat musik_indie (88,7%) & kopi (61,9%).",
   },
   {
-    bundle_id: "uuid-bundle-1",
-    brand_id: "uuid-brand-1",
-    tier_name: "Activation Partner",
-    package_price: 5_300_000,
-    discount_offer: "Diskon 20% khusus pemegang e-ticket (min. Rp30.000)",
-    coupon_code: "SPONSY-SENJA-20",
-    estimated_claims: 100,
-    allocated_assets: [
-      { asset_code: "BOOTH-A", qty: 1 },
-      { asset_code: "ETICKET-BANNER", qty: 1 },
-    ],
+    id: "tr-2",
+    nodeCode: "02",
+    timestamp: "22:14:03",
+    level: "info",
+    title: "Pencarian tahap 1 pada radius 5 km",
+    detail:
+      "Ditemukan 5 kandidat di sekitar Kawasan Simpang Lima Semarang; slot Community Supporter belum punya buffer pilihan.",
   },
   {
-    bundle_id: "uuid-bundle-2",
-    brand_id: "uuid-brand-2",
-    tier_name: "Activation Partner",
-    package_price: 5_300_000,
-    discount_offer: "Beli 1 gratis 1 minuman dingin sebelum pukul 19.00 WIB",
-    coupon_code: "SPONSY-RINDU-B1G1",
-    estimated_claims: 100,
-    allocated_assets: [
-      { asset_code: "BOOTH-B", qty: 1 },
-      { asset_code: "ETICKET-BANNER", qty: 1 },
-    ],
+    id: "tr-3",
+    nodeCode: "03",
+    timestamp: "22:14:04",
+    level: "warn",
+    title: "Self-Correction aktif (replan_count = 1)",
+    detail:
+      "Agen memperluas radius otomatis dari 5 km ke 10 km → menambah Surya Denim Lokal (5,7 km, Fit 68,6) sebagai opsi aman.",
   },
   {
-    bundle_id: "uuid-bundle-4",
-    brand_id: "uuid-brand-4",
-    tier_name: "Community Supporter",
-    package_price: 2_425_000,
-    discount_offer: "Potongan 15% merchandise kolaborasi festival",
-    coupon_code: "SPONSY-SURYA-15",
-    estimated_claims: 50,
-    allocated_assets: [
-      { asset_code: "MC-ADLIB", qty: 1 },
-      { asset_code: "ETICKET-BANNER", qty: 1 },
-    ],
+    id: "tr-4",
+    nodeCode: "04",
+    timestamp: "22:14:05",
+    level: "warn",
+    title: "Konflik eksklusivitas terdeteksi",
+    detail:
+      "BRD-001 (Kopi Senja Nusantara) dan BRD-002 (Kopi Rindu Kala) sama-sama di sub_category 'kedai_kopi'. Eskalasi ke HITL Gate.",
   },
   {
-    bundle_id: "uuid-bundle-5",
-    brand_id: "uuid-brand-5",
-    tier_name: "Community Supporter",
-    package_price: 2_425_000,
-    discount_offer: "Cashback 10% pembayaran QRIS di tenant resmi",
-    coupon_code: "SPONSY-KILAS-10",
-    estimated_claims: 50,
-    allocated_assets: [
-      { asset_code: "MC-ADLIB", qty: 1 },
-      { asset_code: "ETICKET-BANNER", qty: 1 },
-    ],
-  },
-];
-
-const PREVIEW_PROPOSALS: DraftProposal[] = [
-  {
-    proposal_id: "uuid-prop-3",
-    brand_id: "uuid-brand-3",
-    proposal_pdf_url: "",
-    mou_pdf_url: "",
-    status: "DRAFT",
+    id: "tr-5",
+    nodeCode: "05",
+    timestamp: "22:14:06",
+    level: "success",
+    title: "Template outreach personal siap",
+    detail:
+      "6 draft pitch sandbox berhasil disusun dengan opsi kode aktivasi (include_coupon) & proteksi eksklusivitas 1.25x.",
   },
   {
-    proposal_id: "uuid-prop-1",
-    brand_id: "uuid-brand-1",
-    proposal_pdf_url: "",
-    mou_pdf_url: "",
-    status: "DRAFT",
-  },
-  {
-    proposal_id: "uuid-prop-2",
-    brand_id: "uuid-brand-2",
-    proposal_pdf_url: "",
-    mou_pdf_url: "",
-    status: "DRAFT",
-  },
-  {
-    proposal_id: "uuid-prop-4",
-    brand_id: "uuid-brand-4",
-    proposal_pdf_url: "",
-    mou_pdf_url: "",
-    status: "DRAFT",
-  },
-  {
-    proposal_id: "uuid-prop-5",
-    brand_id: "uuid-brand-5",
-    proposal_pdf_url: "",
-    mou_pdf_url: "",
-    status: "DRAFT",
-  },
-];
-
-const PREVIEW_LOG_SEQUENCE: AgentLogEntry[] = [
-  {
-    id: "log-1",
-    step_number: 1,
-    tool_name: "query_audience_db",
-    status: "SUCCESS",
-    message:
-      "Membaca 1.500 profil anonim. Persona dominan: Mahasiswa Akhir & Pekerja Muda di Semarang (21-25 thn).",
-    duration_ms: 180,
-    created_at: "2026-12-23T00:10:01Z",
-  },
-  {
-    id: "log-2",
-    step_number: 2,
-    tool_name: "calculate_sponsorship_tiers",
-    status: "SUCCESS",
-    message:
-      "Valuasi CPM/CPA target Rp25.000.000 → 1 Title Partner, 2 Activation Partner, 2 Community Supporter (total Rp25.642.500).",
-    duration_ms: 95,
-    created_at: "2026-12-23T00:10:02Z",
-  },
-  {
-    id: "log-3",
-    step_number: 3,
-    tool_name: "search_brand_directory",
-    status: "REPLANNING",
-    message:
-      "Iterasi awal (radius 5.000 m, min_fit_score 65): potensi anggaran non-konflik baru Rp20.342.500 (< Rp25.000.000). Memicu self-correction loop (replan 1/2).",
-    duration_ms: 620,
-    created_at: "2026-12-23T00:10:03Z",
-  },
-  {
-    id: "log-4",
-    step_number: 4,
-    tool_name: "search_brand_directory",
-    status: "SUCCESS",
-    message:
-      "Perluasan radius 10.000 m & min_fit_score 62: 5 merek cocok ditemukan (termasuk Surya Denim Lokal). Terdeteksi 1 konflik eksklusivitas (kedai_kopi).",
-    duration_ms: 540,
-    created_at: "2026-12-23T00:10:04Z",
-  },
-  {
-    id: "log-5",
-    step_number: 5,
-    tool_name: "generate_activation_bundle",
-    status: "SUCCESS",
-    message:
-      "Menyusun 5 paket aktivasi lengkap dengan alokasi booth/aset venue serta kode kupon unik.",
-    duration_ms: 210,
-    created_at: "2026-12-23T00:10:05Z",
-  },
-  {
-    id: "log-6",
-    step_number: 6,
-    tool_name: "compile_proposal_and_mou",
-    status: "WAITING",
-    message:
-      "5 draf proposal & MoU selesai dibuat (status DRAFT). Agen berhenti di AWAITING_HUMAN_AUTHORIZATION menunggu keputusan panitia.",
-    duration_ms: 880,
-    created_at: "2026-12-23T00:10:06Z",
+    id: "tr-6",
+    nodeCode: "06",
+    timestamp: "22:14:07",
+    level: "gate",
+    title: "Eksekusi ditahan di HITL Gate",
+    detail:
+      "Pengiriman proposal dikunci sampai panitia memilih pemenang bentrok kedai_kopi dan menekan tombol persetujuan.",
   },
 ];
 
@@ -430,1053 +442,1693 @@ function formatRupiah(amount: number): string {
   }).format(amount);
 }
 
+function formatScore(value: number): string {
+  return new Intl.NumberFormat("id-ID", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
 function formatSubCategory(raw: string): string {
   return raw
     .split("_")
     .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
 }
 
-function logBadgeClass(status: string): string {
-  const normalized = status.toUpperCase();
-  if (normalized === "SUCCESS" || normalized === "COMPLETED") {
-    return "bg-emerald-100 text-emerald-800";
-  }
-  if (normalized === "REPLANNING" || normalized === "WAITING") {
-    return "bg-amber-100 text-amber-800";
-  }
-  if (normalized === "FAILED" || normalized === "ERROR") {
-    return "bg-rose-100 text-rose-800";
-  }
-  return "bg-sky-100 text-sky-800";
+function getNodeIcon(code: string, status: AgentNodeStatus) {
+  if (code === "01") return Database;
+  if (code === "02") return Compass;
+  if (code === "03") return RefreshCw;
+  if (code === "04") return AlertTriangle;
+  if (code === "05") return FileText;
+  return status === "approved" ? ShieldCheck : ShieldAlert;
 }
 
-function logDotClass(status: string): string {
-  const normalized = status.toUpperCase();
-  if (normalized === "SUCCESS" || normalized === "COMPLETED") {
-    return "bg-emerald-500";
+function getNodeStyles(status: AgentNodeStatus): {
+  card: string;
+  badge: string;
+  badgeText: string;
+  dot: string;
+} {
+  if (status === "approved") {
+    return {
+      card: "border-[#C3F55B]/70 bg-[#C3F55B]/[0.08] shadow-[0_0_24px_-12px_rgba(195,245,91,0.75)]",
+      badge: "bg-[#C3F55B] text-[#090A0F]",
+      badgeText: "Disetujui",
+      dot: "bg-[#C3F55B]",
+    };
   }
-  if (normalized === "REPLANNING" || normalized === "WAITING") {
-    return "bg-amber-500";
+  if (status === "waiting_hitl") {
+    return {
+      card: "border-[#FBBF24]/70 bg-[#FBBF24]/[0.07] shadow-[0_0_24px_-12px_rgba(251,191,36,0.65)]",
+      badge: "bg-[#FBBF24]/20 text-[#FBBF24] ring-1 ring-[#FBBF24]/45",
+      badgeText: "Menunggu HITL",
+      dot: "bg-[#FBBF24] animate-pulse",
+    };
   }
-  if (normalized === "FAILED" || normalized === "ERROR") {
-    return "bg-rose-500";
+  if (status === "replan") {
+    return {
+      card: "border-[#FBBF24]/45 bg-[#14151E]",
+      badge: "bg-[#FBBF24]/15 text-[#FBBF24] ring-1 ring-[#FBBF24]/35",
+      badgeText: "Replan",
+      dot: "bg-[#FBBF24]",
+    };
   }
-  return "bg-sky-500";
-}
-
-function normalizeRunResponse(
-  raw: Record<string, unknown>,
-  fallbackEventId: string,
-): AgentRunResponse {
-  const runId =
-    typeof raw.run_id === "string"
-      ? raw.run_id
-      : typeof raw.id === "string"
-        ? raw.id
-        : "";
-  const statusValue = (
-    typeof raw.status === "string" ? raw.status : "PENDING"
-  ) as AgentRunStatus;
-  const logsRaw = Array.isArray(raw.agent_logs)
-    ? raw.agent_logs
-    : Array.isArray(raw.logs)
-      ? raw.logs
-      : [];
-
+  if (status === "running") {
+    return {
+      card: "border-[#3B82F6] bg-[#2563EB]/15 shadow-[0_0_22px_-10px_rgba(59,130,246,0.85)]",
+      badge: "bg-[#2563EB] text-white",
+      badgeText: "Berjalan",
+      dot: "bg-[#60A5FA] animate-ping",
+    };
+  }
+  if (status === "rejected") {
+    return {
+      card: "border-[#FB7185]/60 bg-[#FB7185]/[0.08]",
+      badge: "bg-[#FB7185]/20 text-[#FDA4AF] ring-1 ring-[#FB7185]/40",
+      badgeText: "Direvisi",
+      dot: "bg-[#FB7185]",
+    };
+  }
+  if (status === "done") {
+    return {
+      card: "border-[#272D40] bg-[#101218]",
+      badge: "bg-[#C3F55B]/15 text-[#C3F55B] ring-1 ring-[#C3F55B]/30",
+      badgeText: "Selesai",
+      dot: "bg-[#C3F55B]",
+    };
+  }
   return {
-    run_id: runId,
-    event_id: typeof raw.event_id === "string" ? raw.event_id : fallbackEventId,
-    status: statusValue,
-    replan_count:
-      typeof raw.replan_count === "number" ? raw.replan_count : undefined,
-    radius_meters:
-      typeof raw.radius_meters === "number" ? raw.radius_meters : undefined,
-    min_fit_score:
-      typeof raw.min_fit_score === "number" ? raw.min_fit_score : undefined,
-    agent_logs: logsRaw as AgentLogEntry[],
-    candidates: Array.isArray(raw.candidates)
-      ? (raw.candidates as MatchedBrandCandidate[])
-      : undefined,
-    conflict_groups: Array.isArray(raw.conflict_groups)
-      ? (raw.conflict_groups as ConflictGroup[])
-      : undefined,
-    bundles: Array.isArray(raw.bundles)
-      ? (raw.bundles as ActivationBundle[])
-      : undefined,
-    proposals: Array.isArray(raw.proposals)
-      ? (raw.proposals as DraftProposal[])
-      : undefined,
-    dispatched_inbox: Array.isArray(raw.dispatched_inbox)
-      ? (raw.dispatched_inbox as DispatchedInboxEntry[])
-      : undefined,
-    approval_notes:
-      typeof raw.approval_notes === "string" ? raw.approval_notes : null,
-    error_message:
-      typeof raw.error_message === "string" ? raw.error_message : null,
-    created_at: typeof raw.created_at === "string" ? raw.created_at : undefined,
-    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : undefined,
+    card: "border-[#1E2230] bg-[#0B0D13]",
+    badge: "bg-[#1E2230] text-[#94A3B8]",
+    badgeText: "Siaga",
+    dot: "bg-[#475569]",
   };
 }
 
-async function parseApiError(res: Response): Promise<string> {
-  try {
-    const body = (await res.json()) as {
-      detail?: string | { message?: string };
-    };
-    if (typeof body.detail === "string") return body.detail;
-    if (body.detail && typeof body.detail === "object" && body.detail.message) {
-      return body.detail.message;
-    }
-  } catch {
-    // Abaikan jika bukan JSON
+function getTraceLevelBadge(level: AgentTraceEntry["level"]): string {
+  if (level === "success") {
+    return "bg-[#C3F55B]/15 text-[#C3F55B] ring-1 ring-[#C3F55B]/30";
   }
-  return `Permintaan gagal (status ${res.status}).`;
+  if (level === "warn") {
+    return "bg-[#FBBF24]/15 text-[#FBBF24] ring-1 ring-[#FBBF24]/35";
+  }
+  if (level === "gate") {
+    return "bg-[#FB7185]/15 text-[#FDA4AF] ring-1 ring-[#FB7185]/35";
+  }
+  return "bg-[#2563EB]/15 text-[#93C5FD] ring-1 ring-[#3B82F6]/30";
+}
+
+function getDealForCandidate(
+  candidate: HitlCandidate,
+  includeCoupon: boolean,
+  includeExclusivity: boolean,
+  exclMult = 1.25,
+): number {
+  const hasBreakdown =
+    candidate.awareness_value !== undefined &&
+    candidate.asset_value !== undefined &&
+    candidate.conversion_value !== undefined;
+
+  const baseSum = hasBreakdown
+    ? (candidate.awareness_value ?? 0) +
+      (candidate.asset_value ?? 0) +
+      (includeCoupon ? (candidate.conversion_value ?? 0) : 0)
+    : candidate.base_deal;
+
+  return includeExclusivity ? Math.round(baseSum * exclMult) : baseSum;
+}
+
+function mapLivePhaseToNodeCode(log: LiveAgentLog): string {
+  const phase = (log.phase || "").toUpperCase();
+  const tool = log.tool_name || "";
+  if (phase === "REPLAN") return "03";
+  if (phase === "HUMAN_GATE" || phase === "DISPATCH" || phase === "DONE") {
+    return "06";
+  }
+  if (tool === "query_audience_db" || tool === "calculate_sponsorship_tiers") {
+    return "01";
+  }
+  if (tool === "search_brand_directory") return "02";
+  if (
+    tool === "generate_activation_bundle" ||
+    tool === "compile_proposal_and_mou"
+  ) {
+    return "05";
+  }
+  return "01";
+}
+
+function mapLiveResponseToGateState(data: LiveAgentRunResponse): {
+  nodes: AgentPipelineNode[];
+  trace: AgentTraceEntry[];
+  candidates: HitlCandidate[];
+  meta: LiveRunMeta;
+  runStatus: string;
+} {
+  const run = data.run || {};
+  const replanCount = run.replan_count ?? 0;
+  const finalRadiusMeters = run.search_radius_meters ?? 5000;
+  const radiusKm = Math.round((finalRadiusMeters / 1000) * 10) / 10;
+  const attendees = run.audience_summary?.total_attendees ?? 0;
+  const conflictGroups = run.conflict_groups ?? [];
+  const rawBundles = data.bundles ?? [];
+  const exclMult =
+    run.valuation_result?.applied_pricing?.exclusivity_multiplier ?? 1.25;
+  const avgCpa = run.valuation_result?.applied_pricing?.avg_cpa ?? null;
+
+  const searchLogs = (data.logs ?? []).filter(
+    (log) =>
+      log.tool_name === "search_brand_directory" &&
+      typeof log.metadata_json?.radius_meters === "number",
+  );
+  const firstRadiusMeters =
+    (searchLogs[0]?.metadata_json?.radius_meters as number | undefined) ??
+    (replanCount === 0 ? finalRadiusMeters : 5000);
+  const initialRadiusKm = Math.round((firstRadiusMeters / 1000) * 10) / 10;
+
+  const tierMap = new Map(
+    (run.valuation_result?.tiers ?? []).map((t) => [t.tier_name, t]),
+  );
+  const recommendedIds = new Set(
+    conflictGroups
+      .map((g) => g.recommended_brand_id)
+      .filter(Boolean) as string[],
+  );
+  const candidateMap = new Map(
+    (run.candidate_brands ?? []).map((c) => [c.id, c]),
+  );
+
+  const candidates: HitlCandidate[] = rawBundles.map((b) => {
+    const c = candidateMap.get(b.brand_id);
+    const hasConflict = Boolean(c?.has_conflict ?? b.has_conflict);
+    const matchedTier = tierMap.get(b.tier_name);
+    const breakdownSum =
+      (matchedTier?.awareness_value ?? 0) +
+      (matchedTier?.asset_value ?? 0) +
+      (matchedTier?.conversion_value ?? 0);
+    const baseDeal =
+      breakdownSum > 0
+        ? breakdownSum
+        : b.is_exclusive
+          ? Math.round(b.package_price / exclMult)
+          : b.package_price;
+
+    return {
+      id: b.brand_id,
+      brand_code: c?.brand_code || b.brand_code || "BRD",
+      name: c?.name || b.brand_name || b.brand_id,
+      category: c?.category || "-",
+      sub_category: c?.sub_category || "-",
+      fit_score: c?.fit_score ?? b.fit_score ?? 0,
+      distance_km: c?.distance_km ?? 0,
+      budget_min: c?.budget_min ?? 0,
+      budget_max: c?.budget_max ?? 0,
+      matched_tier: (b.tier_name ||
+        "Community Supporter") as HitlCandidate["matched_tier"],
+      base_deal: baseDeal,
+      awareness_value: matchedTier?.awareness_value,
+      conversion_value: matchedTier?.conversion_value,
+      asset_value: matchedTier?.asset_value,
+      has_conflict: hasConflict,
+      conflict_sub_category:
+        c?.conflict_sub_category ?? (hasConflict ? c?.sub_category ?? null : null),
+      recommended: hasConflict ? recommendedIds.has(b.brand_id) : true,
+      sandbox_email: c?.sandbox_email || "sponsor@example.invalid",
+    };
+  });
+
+  const trace: AgentTraceEntry[] = (data.logs ?? []).map((log, idx) => {
+    const phase = (log.phase || "INFO").toUpperCase();
+    const st = (log.status || "INFO").toUpperCase();
+    let level: AgentTraceEntry["level"] = "info";
+    if (phase === "HUMAN_GATE") level = "gate";
+    else if (st === "SUCCESS") level = "success";
+    else if (st === "WARNING" || st === "ERROR" || phase === "REPLAN") {
+      level = "warn";
+    }
+
+    const ts = log.created_at
+      ? new Date(log.created_at).toLocaleTimeString("id-ID", { hour12: false })
+      : new Date().toLocaleTimeString("id-ID", { hour12: false });
+
+    return {
+      id: log.id || `live-tr-${idx + 1}`,
+      nodeCode: mapLivePhaseToNodeCode(log),
+      timestamp: ts,
+      level,
+      title: log.tool_name ? `${phase} · ${log.tool_name}` : phase,
+      detail: log.message || "",
+    };
+  });
+
+  const runStatus = (run.status || data.status || "").toUpperCase();
+  const nodes: AgentPipelineNode[] = [
+    {
+      id: "node-1",
+      code: "01",
+      title: "Ingest & Valuasi",
+      subtitle: `${attendees} profil audiens · CPM/CPA`,
+      durationLabel: "Selesai",
+      status: "done",
+    },
+    {
+      id: "node-2",
+      code: "02",
+      title: "Matching Merek",
+      subtitle: `Radius akhir ${radiusKm} km · ${run.candidate_brands?.length ?? 0} kandidat`,
+      durationLabel: "Selesai",
+      status: "done",
+    },
+    {
+      id: "node-3",
+      code: "03",
+      title: "Self-Correction",
+      subtitle:
+        replanCount > 0 ? `Replan ${replanCount}x` : "Tidak perlu replan",
+      durationLabel: `${replanCount}x`,
+      status: replanCount > 0 ? "replan" : "done",
+    },
+    {
+      id: "node-4",
+      code: "04",
+      title: "Cek Eksklusivitas",
+      subtitle: `${conflictGroups.length} grup konflik sub-kategori`,
+      durationLabel: "Selesai",
+      status: "done",
+    },
+    {
+      id: "node-5",
+      code: "05",
+      title: "Draft Paket & ROI",
+      subtitle: `${rawBundles.length} bundle tersimpan`,
+      durationLabel: "Selesai",
+      status: "done",
+    },
+    {
+      id: "node-6",
+      code: "06",
+      title: "HITL Gate",
+      subtitle:
+        runStatus === "COMPLETED"
+          ? "Disetujui panitia"
+          : runStatus === "FAILED"
+            ? "Gagal"
+            : "Menunggu keputusan panitia",
+      durationLabel: runStatus === "COMPLETED" ? "Selesai" : "Tertahan",
+      status:
+        runStatus === "COMPLETED"
+          ? "approved"
+          : runStatus === "FAILED"
+            ? "rejected"
+            : "waiting_hitl",
+    },
+  ];
+
+  const meta: LiveRunMeta = {
+    replanCount,
+    initialRadiusKm,
+    finalRadiusKm: radiusKm,
+    totalCandidates: run.candidate_brands?.length ?? rawBundles.length,
+    avgCpa,
+    exclMult,
+  };
+
+  return { nodes, trace, candidates, meta, runStatus };
+}
+
+async function readApiErrorDetail(
+  res: Response,
+  fallbackMessage: string,
+): Promise<string> {
+  const errBody = await res.json().catch(() => null);
+  if (errBody && typeof errBody.detail === "string") {
+    return errBody.detail;
+  }
+  if (errBody?.detail) {
+    return JSON.stringify(errBody.detail);
+  }
+  return fallbackMessage;
+}
+
+function formatRevisionSummary(
+  applied?: LiveAgentRunResponse["applied_revision"],
+): string {
+  if (!applied) return "Parameter revisi diterapkan";
+  const parts: string[] = [];
+  if (applied.preferred_categories?.length) {
+    parts.push(
+      `${applied.only_preferred_categories ? "fokus" : "prioritas"} ${applied.preferred_categories.join(", ")}`,
+    );
+  }
+  if (applied.min_budget_max) {
+    parts.push(`budget >= ${formatRupiah(applied.min_budget_max)}`);
+  }
+  if (applied.max_budget_max) {
+    parts.push(`budget <= ${formatRupiah(applied.max_budget_max)}`);
+  }
+  if (applied.excluded_brands?.length) {
+    parts.push(`kecuali ${applied.excluded_brands.join(", ")}`);
+  }
+  if (applied.initial_radius_meters) {
+    parts.push(`radius ${Math.round((applied.initial_radius_meters / 1000) * 10) / 10} km`);
+  }
+  if (typeof applied.include_coupon_default === "boolean") {
+    parts.push(`kupon ${applied.include_coupon_default ? "AKTIF" : "NONAKTIF"}`);
+  }
+  if (typeof applied.is_exclusive === "boolean") {
+    parts.push(`eksklusif ${applied.is_exclusive ? "AKTIF" : "NONAKTIF"}`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : "Agen dijalankan ulang";
+}
+
+function applyDemoRevision(
+  note: string,
+  currentCoupon: boolean,
+  currentExclusive: boolean,
+  currentMeta: LiveRunMeta,
+): {
+  nextCandidates: HitlCandidate[];
+  nextCoupon: boolean;
+  nextExclusive: boolean;
+  nextMeta: LiveRunMeta;
+  summary: string;
+} {
+  const lower = note.toLowerCase();
+  let working = [...DEMO_CANDIDATES];
+  let nextCoupon = currentCoupon;
+  let nextExclusive = currentExclusive;
+  let nextRadius = currentMeta.finalRadiusKm;
+  const changes: string[] = [];
+
+  if (/\b(tanpa|matikan|hapus|non[- ]?aktif)\s+(?:kode\s+)?(kupon|voucher|diskon)\b/.test(lower)) {
+    nextCoupon = false;
+    changes.push("kupon NONAKTIF");
+  } else if (/\b(pakai|sertakan|aktif(?:kan)?|dengan)\s+(?:kode\s+)?(kupon|voucher)\b/.test(lower)) {
+    nextCoupon = true;
+    changes.push("kupon AKTIF");
+  }
+
+  if (/\b(tanpa|non[- ]?|matikan|hapus)\s*eksklusif\b/.test(lower)) {
+    nextExclusive = false;
+    changes.push("eksklusif NONAKTIF");
+  } else if (/\b(eksklusif|1[.,]25x)\b/.test(lower)) {
+    nextExclusive = true;
+    changes.push("eksklusif AKTIF");
+  }
+
+  const budgetMatch = lower.match(/(?:>=|>|di\s*atas|minimal|min\.?)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(jt|juta|rb|ribu)?\b/);
+  if (budgetMatch) {
+    const num = Number(budgetMatch[1].replace(",", "."));
+    const mult = budgetMatch[2]?.startsWith("jt") || budgetMatch[2]?.startsWith("juta")
+      ? 1_000_000
+      : budgetMatch[2]?.startsWith("rb") || budgetMatch[2]?.startsWith("ribu")
+        ? 1_000
+        : 1;
+    const minVal = Math.round(num * mult);
+    const filtered = working.filter((c) => c.budget_max >= minVal);
+    if (filtered.length > 0) {
+      working = filtered;
+      changes.push(`budget >= ${formatRupiah(minVal)}`);
+    }
+  }
+
+  const radMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*km\b/);
+  if (radMatch) {
+    nextRadius = Math.max(1, Math.min(50, Number(radMatch[1].replace(",", "."))));
+    changes.push(`radius ${nextRadius} km`);
+  }
+
+  const excluded = working.filter((c) =>
+    new RegExp(`(jangan|hapus|buang|kecuali)\\s+${c.name.split(" ")[0].toLowerCase()}`).test(lower),
+  );
+  if (excluded.length > 0 && excluded.length < working.length) {
+    const exclIds = new Set(excluded.map((e) => e.id));
+    working = working.filter((c) => !exclIds.has(c.id));
+    changes.push(`kecuali ${excluded.map((e) => e.name).join(", ")}`);
+  }
+
+  const nextMeta: LiveRunMeta = {
+    ...currentMeta,
+    replanCount: currentMeta.replanCount + 1,
+    finalRadiusKm: nextRadius,
+    totalCandidates: working.length,
+  };
+
+  return {
+    nextCandidates: working,
+    nextCoupon,
+    nextExclusive,
+    nextMeta,
+    summary: changes.length > 0 ? changes.join(" · ") : "simulasi dijalankan ulang",
+  };
 }
 
 export default function AgentTraceGate({
   apiBaseUrl = DEFAULT_API_BASE,
   eventId = null,
-  eventTitle = null,
+  runId = null,
+  eventName = null,
+  eventCity = null,
   targetFund = null,
-  initialRunId = null,
-  initialRunData = null,
-  onRunReady,
+  onRunCreated,
+  onApproved,
+  onNextStep,
+  onPreviewChange,
 }: AgentTraceGateProps) {
   const baseUrl = apiBaseUrl.replace(/\/$/, "");
-  const previewTimersRef = useRef<number[]>([]);
+  const replayTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const [radiusMeters, setRadiusMeters] = useState("5000");
-  const [minFitScore, setMinFitScore] = useState("65");
-
-  const [runData, setRunData] = useState<AgentRunResponse | null>(initialRunData);
+  const [isLoaded, setIsLoaded] = useState(false);
   const [isPreview, setIsPreview] = useState(false);
+  const [activeRunId, setActiveRunId] = useState<string | null>(runId);
+  const [gateStatus, setGateStatus] = useState<
+    "idle" | "waiting_hitl" | "approved" | "rejected"
+  >("idle");
+  const [isReplaying, setIsReplaying] = useState(false);
+  const [isCallingApi, setIsCallingApi] = useState(false);
 
-  const [selectedBrandIds, setSelectedBrandIds] = useState<string[]>(() => {
-    if (!initialRunData?.candidates) return [];
-    return initialRunData.candidates.map((item) => item.brand_id);
-  });
-  const [approvalNotes, setApprovalNotes] = useState("");
+  const [nodes, setNodes] = useState<AgentPipelineNode[]>(INITIAL_DEMO_NODES);
+  const [trace, setTrace] = useState<AgentTraceEntry[]>(INITIAL_DEMO_TRACE);
+  const [candidates, setCandidates] = useState<HitlCandidate[]>([]);
+  const [liveMeta, setLiveMeta] = useState<LiveRunMeta>(DEMO_META);
 
-  const [isStarting, setIsStarting] = useState(false);
-  const [isApproving, setIsApproving] = useState(false);
+  // Parameter HITL Gate
+  const [selectedConflictWinnerId, setSelectedConflictWinnerId] = useState<
+    string | null
+  >(null);
+  const [includeCoupon, setIncludeCoupon] = useState(true);
+  const [includeExclusivity, setIncludeExclusivity] = useState(false);
+  const [revisionNote, setRevisionNote] = useState("");
+  const [showRevisionInput, setShowRevisionInput] = useState(false);
+
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  function clearPreviewTimers() {
-    for (const timerId of previewTimersRef.current) {
-      window.clearTimeout(timerId);
-    }
-    previewTimersRef.current = [];
-  }
+  const isApprovedLocked = !isPreview && gateStatus === "approved";
 
   useEffect(() => {
     return () => {
-      for (const timerId of previewTimersRef.current) {
-        window.clearTimeout(timerId);
+      if (replayTimerRef.current) {
+        clearInterval(replayTimerRef.current);
       }
-      previewTimersRef.current = [];
     };
   }, []);
 
-  // Muat run awal jika parent mengirimkan initialRunId
-  useEffect(() => {
-    if (!initialRunId || initialRunData) return;
-    let cancelled = false;
+  const stopReplayTimer = useCallback(() => {
+    if (replayTimerRef.current) {
+      clearInterval(replayTimerRef.current);
+      replayTimerRef.current = null;
+    }
+    setIsReplaying(false);
+  }, []);
 
-    async function loadInitialRun() {
-      try {
-        const res = await fetch(
-          `${baseUrl}/api/agent/${encodeURIComponent(initialRunId!)}`,
+  const startDemoReplay = useCallback(
+    (finalGateStatus: "waiting_hitl" | "approved" = "waiting_hitl") => {
+      stopReplayTimer();
+      setIsReplaying(true);
+
+      let currentStep = 0;
+      setNodes(
+        INITIAL_DEMO_NODES.map((n, idx) => ({
+          ...n,
+          status: idx === 0 ? "running" : "idle",
+        })),
+      );
+      setTrace([]);
+
+      replayTimerRef.current = setInterval(() => {
+        currentStep += 1;
+        setTrace(INITIAL_DEMO_TRACE.slice(0, currentStep));
+        setNodes(
+          INITIAL_DEMO_NODES.map((n, idx) => {
+            if (idx < currentStep - 1) {
+              return { ...n, status: idx === 2 ? "replan" : "done" };
+            }
+            if (idx === currentStep - 1) {
+              if (currentStep === INITIAL_DEMO_NODES.length) {
+                return { ...n, status: finalGateStatus };
+              }
+              return { ...n, status: "running" };
+            }
+            return { ...n, status: "idle" };
+          }),
         );
-        if (!res.ok) throw new Error(await parseApiError(res));
-        const raw = (await res.json()) as Record<string, unknown>;
-        const normalized = normalizeRunResponse(raw, eventId ?? "");
-        if (!cancelled) {
-          setIsPreview(false);
-          setRunData(normalized);
-          if (normalized.candidates && normalized.candidates.length > 0) {
-            setSelectedBrandIds(normalized.candidates.map((c) => c.brand_id));
-          }
-          onRunReady?.(normalized);
+
+        if (currentStep >= INITIAL_DEMO_NODES.length) {
+          stopReplayTimer();
         }
-      } catch (err) {
-        if (!cancelled) {
-          setErrorMsg(
-            err instanceof Error
-              ? err.message
-              : "Gagal memuat status run agen.",
-          );
-        }
-      }
-    }
+      }, 480);
+    },
+    [stopReplayTimer],
+  );
 
-    void loadInitialRun();
-    return () => {
-      cancelled = true;
-    };
-  }, [baseUrl, eventId, initialRunData, initialRunId, onRunReady]);
-
-  // Polling status run live selama agen masih berjalan
-  const activePollRunId =
-    !isPreview && runData && ACTIVE_POLL_STATUSES.has(runData.status)
-      ? runData.run_id
-      : null;
-
-  useEffect(() => {
-    if (!activePollRunId) return;
-    let cancelled = false;
-    let timerId: number | null = null;
-
-    async function poll() {
-      try {
-        const res = await fetch(
-          `${baseUrl}/api/agent/${encodeURIComponent(activePollRunId!)}`,
-        );
-        if (!res.ok) throw new Error(await parseApiError(res));
-        const raw = (await res.json()) as Record<string, unknown>;
-        const normalized = normalizeRunResponse(raw, eventId ?? "");
-        if (cancelled) return;
-
-        setRunData(normalized);
-        onRunReady?.(normalized);
-
-        if (normalized.status === "AWAITING_HUMAN_AUTHORIZATION") {
-          setSelectedBrandIds((prev) =>
-            prev.length > 0
-              ? prev
-              : (normalized.candidates ?? []).map((c) => c.brand_id),
-          );
-        } else if (ACTIVE_POLL_STATUSES.has(normalized.status)) {
-          timerId = window.setTimeout(() => {
-            void poll();
-          }, 2000);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setErrorMsg(
-            err instanceof Error
-              ? err.message
-              : "Gagal memperbarui log orkestrasi agen.",
-          );
-        }
-      }
-    }
-
-    timerId = window.setTimeout(() => {
-      void poll();
-    }, 2000);
-
-    return () => {
-      cancelled = true;
-      if (timerId !== null) window.clearTimeout(timerId);
-    };
-  }, [activePollRunId, baseUrl, eventId, onRunReady]);
-
-  const bundleByBrand = useMemo(() => {
-    const map = new Map<string, ActivationBundle>();
-    for (const bundle of runData?.bundles ?? []) {
-      map.set(bundle.brand_id, bundle);
-    }
-    return map;
-  }, [runData?.bundles]);
-
-  const proposalByBrand = useMemo(() => {
-    const map = new Map<string, DraftProposal>();
-    for (const proposal of runData?.proposals ?? []) {
-      map.set(proposal.brand_id, proposal);
-    }
-    return map;
-  }, [runData?.proposals]);
-
-  const selectedTotalValue = useMemo(() => {
-    return selectedBrandIds.reduce((sum, brandId) => {
-      return sum + (bundleByBrand.get(brandId)?.package_price ?? 0);
-    }, 0);
-  }, [bundleByBrand, selectedBrandIds]);
-
-  const activeConflicts = useMemo(() => {
-    const selectedSet = new Set(selectedBrandIds);
-    return (runData?.conflict_groups ?? []).filter(
-      (group) =>
-        group.brand_ids.filter((id) => selectedSet.has(id)).length >= 2,
+  const handleOpenPreview = useCallback(() => {
+    stopReplayTimer();
+    setErrorMsg(null);
+    setStatusMsg(
+      "Simulasi orkestrasi 6-node aktif — pilih pemenang konflik kedai_kopi di panel HITL Gate untuk membuka kunci pengiriman.",
     );
-  }, [runData?.conflict_groups, selectedBrandIds]);
+    setIsPreview(true);
+    onPreviewChange?.(true);
+    setIsLoaded(true);
+    setActiveRunId("demo-run-001");
+    setGateStatus("waiting_hitl");
+    setLiveMeta(DEMO_META);
+    setCandidates(DEMO_CANDIDATES);
+    setSelectedConflictWinnerId(null);
+    setIncludeCoupon(true);
+    setIncludeExclusivity(false);
+    setShowRevisionInput(false);
+    setRevisionNote("");
+    startDemoReplay("waiting_hitl");
+  }, [onPreviewChange, startDemoReplay, stopReplayTimer]);
 
-  const effectiveTargetFund = targetFund ?? 25_000_000;
-  const selectedCoveragePct =
-    effectiveTargetFund > 0
-      ? Math.round((selectedTotalValue / effectiveTargetFund) * 1000) / 10
-      : 0;
-
-  async function handleStartLiveRun() {
+  async function handleRunLiveAgent() {
     if (!eventId) {
       setErrorMsg(
-        "Simpan misi acara di tab 01 Audiens & Valuasi terlebih dahulu, atau gunakan tombol Jalankan Pratinjau Simulasi.",
+        "Belum ada event_id aktif dari Modul 01. Jalankan Pratinjau Demo atau simpan acara terlebih dahulu.",
       );
       return;
     }
 
-    const parsedRadius = Number(radiusMeters);
-    const parsedMinFit = Number(minFitScore);
-    if (!Number.isFinite(parsedRadius) || parsedRadius < 500) {
-      setErrorMsg("Radius awal minimal 500 meter.");
-      return;
-    }
-    if (!Number.isFinite(parsedMinFit) || parsedMinFit < 0 || parsedMinFit > 100) {
-      setErrorMsg("Nilai min_fit_score harus berada di antara 0 dan 100.");
-      return;
-    }
-
-    clearPreviewTimers();
+    stopReplayTimer();
     setErrorMsg(null);
     setStatusMsg(null);
-    setIsStarting(true);
+    setShowRevisionInput(false);
+    setRevisionNote("");
+    setIsCallingApi(true);
 
     try {
-      const res = await fetch(`${baseUrl}/api/agent/run`, {
+      const res = await fetch(`${baseUrl}${AGENT_API_PATHS.run}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           event_id: eventId,
-          radius_meters: Math.round(parsedRadius),
-          min_fit_score: Math.round(parsedMinFit),
+          include_coupon_default: includeCoupon,
+          is_exclusive: includeExclusivity,
+          background: false,
         }),
       });
-      if (!res.ok) throw new Error(await parseApiError(res));
+      if (!res.ok) {
+        const detail = await readApiErrorDetail(
+          res,
+          `Backend mengembalikan status ${res.status} pada ${AGENT_API_PATHS.run}. Pastikan backend berjalan & path sesuai docs/contracts.md.`,
+        );
+        throw new Error(detail);
+      }
 
-      const raw = (await res.json()) as Record<string, unknown>;
-      const normalized = normalizeRunResponse(raw, eventId);
+      const data = (await res.json()) as LiveAgentRunResponse;
+      const mapped = mapLiveResponseToGateState(data);
+      const resolvedRunId = data.run_id ?? data.run?.id ?? runId ?? "live-run";
+
       setIsPreview(false);
-      setRunData(normalized);
-      setSelectedBrandIds(
-        (normalized.candidates ?? []).map((item) => item.brand_id),
+      onPreviewChange?.(false);
+      setIsLoaded(true);
+      setActiveRunId(resolvedRunId);
+      if (resolvedRunId !== "live-run") {
+        onRunCreated?.(resolvedRunId);
+      }
+      setSelectedConflictWinnerId(null);
+      setGateStatus(
+        mapped.runStatus === "COMPLETED"
+          ? "approved"
+          : mapped.runStatus === "FAILED"
+            ? "rejected"
+            : "waiting_hitl",
       );
-      setApprovalNotes("");
-      setStatusMsg(`Orkestrasi agen dimulai (run_id: ${normalized.run_id}).`);
-      onRunReady?.(normalized);
+      setLiveMeta(mapped.meta);
+      setCandidates(mapped.candidates);
+      setNodes(mapped.nodes);
+      setTrace(mapped.trace);
+      setStatusMsg(
+        `Run live ${resolvedRunId} selesai di HITL Gate (${mapped.candidates.length} paket dari Supabase).`,
+      );
     } catch (err) {
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : "Gagal menjalankan endpoint /api/agent/run (pastikan backend Modul 03 sudah aktif).",
+          : "Gagal memicu eksekusi agen live. Gunakan Pratinjau Demo untuk simulasi UI.",
       );
     } finally {
-      setIsStarting(false);
+      setIsCallingApi(false);
     }
   }
 
-  function handleStartPreviewSimulation() {
-    clearPreviewTimers();
-    setErrorMsg(null);
-    setStatusMsg(
-      "Menjalankan simulasi lokal (belum memanggil backend Modul 03). Perhatikan self-correction loop & Checkpoint HITL.",
+  const conflictCandidates = useMemo(
+    () => candidates.filter((c) => c.has_conflict),
+    [candidates],
+  );
+  const nonConflictCandidates = useMemo(
+    () => candidates.filter((c) => !c.has_conflict),
+    [candidates],
+  );
+
+  const activeConflictSubCategory =
+    conflictCandidates[0]?.conflict_sub_category ||
+    conflictCandidates[0]?.sub_category ||
+    "kompetitor";
+
+  const hasConflictToResolve = conflictCandidates.length > 1;
+  const isConflictResolved =
+    !hasConflictToResolve || Boolean(selectedConflictWinnerId);
+
+  const approvedShortlist = useMemo(() => {
+    const chosenConflict = conflictCandidates.find(
+      (c) => c.id === selectedConflictWinnerId,
     );
-    setIsPreview(true);
-    setApprovalNotes(
-      "Prioritaskan Kopi Senja Nusantara untuk eksklusivitas kedai kopi.",
-    );
-    setSelectedBrandIds(PREVIEW_CANDIDATES.map((c) => c.brand_id));
+    const base = [...nonConflictCandidates];
+    if (chosenConflict) {
+      base.push(chosenConflict);
+    } else if (hasConflictToResolve) {
+      const rec =
+        conflictCandidates.find((c) => c.recommended) ?? conflictCandidates[0];
+      if (rec) base.push(rec);
+    }
+    return base.sort((a, b) => b.fit_score - a.fit_score);
+  }, [
+    conflictCandidates,
+    hasConflictToResolve,
+    nonConflictCandidates,
+    selectedConflictWinnerId,
+  ]);
 
-    setRunData({
-      run_id: "demo-run-001",
-      event_id: eventId ?? "demo-preview-event",
-      status: "RUNNING",
-      replan_count: 0,
-      radius_meters: Number(radiusMeters) || 5000,
-      min_fit_score: Number(minFitScore) || 65,
-      agent_logs: [PREVIEW_LOG_SEQUENCE[0]],
-    });
+  const effectiveTargetFund = targetFund ?? 25_000_000;
+  const projectedTotal = useMemo(
+    () =>
+      approvedShortlist.reduce(
+        (sum, c) =>
+          sum +
+          getDealForCandidate(
+            c,
+            includeCoupon,
+            includeExclusivity,
+            liveMeta.exclMult,
+          ),
+        0,
+      ),
+    [approvedShortlist, includeCoupon, includeExclusivity, liveMeta.exclMult],
+  );
+  const projectedPct =
+    effectiveTargetFund > 0
+      ? Math.round((projectedTotal / effectiveTargetFund) * 1000) / 10
+      : 0;
 
-    const stepDelays = [550, 1100, 1850, 2500, 3150];
-    stepDelays.forEach((delay, index) => {
-      const logCount = index + 2;
-      const isFinalStep = logCount === PREVIEW_LOG_SEQUENCE.length;
-      const isReplanStep = logCount === 3;
-      const isAfterReplan = logCount >= 4;
+  async function handleApproveGate() {
+    if (isApprovedLocked) return;
 
-      const timerId = window.setTimeout(() => {
-        setRunData((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            status: isFinalStep
-              ? "AWAITING_HUMAN_AUTHORIZATION"
-              : isReplanStep
-                ? "REPLANNING"
-                : "RUNNING",
-            replan_count: isReplanStep || isAfterReplan ? 1 : 0,
-            radius_meters: isAfterReplan ? 10_000 : Number(radiusMeters) || 5000,
-            min_fit_score: isAfterReplan ? 62 : Number(minFitScore) || 65,
-            agent_logs: PREVIEW_LOG_SEQUENCE.slice(0, logCount),
-            candidates: isFinalStep ? PREVIEW_CANDIDATES : prev.candidates,
-            conflict_groups: isFinalStep
-              ? PREVIEW_CONFLICTS
-              : prev.conflict_groups,
-            bundles: isFinalStep ? PREVIEW_BUNDLES : prev.bundles,
-            proposals: isFinalStep ? PREVIEW_PROPOSALS : prev.proposals,
-          };
-        });
-      }, delay);
-
-      previewTimersRef.current.push(timerId);
-    });
-  }
-
-  function handleResetPreview() {
-    clearPreviewTimers();
-    setRunData(null);
-    setIsPreview(false);
-    setSelectedBrandIds([]);
-    setApprovalNotes("");
-    setErrorMsg(null);
-    setStatusMsg(null);
-  }
-
-  function toggleBrandSelection(brandId: string) {
-    setSelectedBrandIds((prev) =>
-      prev.includes(brandId)
-        ? prev.filter((id) => id !== brandId)
-        : [...prev, brandId],
-    );
-  }
-
-  async function handleApproveDispatch() {
-    if (!runData) return;
-    if (selectedBrandIds.length === 0) {
-      setErrorMsg("Pilih minimal 1 merek untuk dikirimkan proposal.");
+    if (!isConflictResolved) {
+      setErrorMsg(
+        `Pilih salah satu kandidat pemenang pada konflik ${activeConflictSubCategory} sebelum menyetujui shortlist.`,
+      );
       return;
     }
 
     setErrorMsg(null);
-    setStatusMsg(null);
-    setIsApproving(true);
+    const nowTime = new Date().toLocaleTimeString("id-ID", {
+      hour12: false,
+    });
 
-    if (isPreview) {
-      setRunData((prev) =>
-        prev
+    if (!isPreview && activeRunId && !activeRunId.startsWith("demo-")) {
+      setIsCallingApi(true);
+      try {
+        const res = await fetch(
+          `${baseUrl}${AGENT_API_PATHS.approve(activeRunId)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              approved_brand_ids: approvedShortlist.map((c) => c.id),
+              resolved_conflict_winner_id: selectedConflictWinnerId,
+              include_coupon: includeCoupon,
+              include_exclusivity: includeExclusivity,
+            }),
+          },
+        );
+        if (!res.ok) {
+          const detail = await readApiErrorDetail(
+            res,
+            `Approval gagal (status ${res.status}) di ${AGENT_API_PATHS.approve(activeRunId)}.`,
+          );
+          throw new Error(detail);
+        }
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Gagal mengirim keputusan approval ke backend.",
+        );
+        return;
+      } finally {
+        setIsCallingApi(false);
+      }
+    }
+
+    const winner = conflictCandidates.find(
+      (c) => c.id === selectedConflictWinnerId,
+    );
+    setGateStatus("approved");
+    setShowRevisionInput(false);
+    setNodes((prev) =>
+      prev.map((n) =>
+        n.code === "06"
           ? {
-              ...prev,
-              status: "APPROVED_DISPATCHING",
-              approval_notes: approvalNotes.trim() || null,
+              ...n,
+              subtitle: `Disetujui panitia · ${approvedShortlist.length} merek final`,
+              durationLabel: nowTime,
+              status: "approved",
             }
-          : prev,
+          : n,
+      ),
+    );
+    setTrace((prev) => [
+      ...prev,
+      {
+        id: `tr-approve-${Date.now()}`,
+        nodeCode: "06",
+        timestamp: nowTime,
+        level: "success",
+        title: "HITL Gate disetujui panitia",
+        detail: `${approvedShortlist.length} merek dikunci${
+          winner
+            ? ` (pemenang ${activeConflictSubCategory}: ${winner.name})`
+            : ""
+        }. Opsi include_coupon: ${
+          includeCoupon ? "AKTIF" : "NONAKTIF"
+        }, eksklusivitas ${liveMeta.exclMult}x: ${
+          includeExclusivity ? "AKTIF" : "NONAKTIF"
+        }.`,
+      },
+    ]);
+    setStatusMsg(
+      `Shortlist ${approvedShortlist.length} merek disetujui! Lanjutkan ke Tab 04/ Proposal & Inbox untuk meninjau & mengirim pitch sandbox.`,
+    );
+
+    onApproved?.({
+      runId: activeRunId ?? "demo-run-001",
+      includeCoupon,
+      includeExclusivity,
+      resolvedConflictWinnerId: selectedConflictWinnerId,
+      approvedCandidates: approvedShortlist,
+      approvedAt: nowTime,
+    });
+  }
+
+    async function handleRequestRevision() {
+    if (isApprovedLocked || isCallingApi) return;
+
+    const trimmed = revisionNote.trim();
+    if (trimmed.length < 3) {
+      setErrorMsg("Tuliskan catatan revisi minimal 3 karakter sebelum menjalankan ulang agen.");
+      return;
+    }
+
+    setErrorMsg(null);
+    const nowTime = new Date().toLocaleTimeString("id-ID", { hour12: false });
+
+    // MODE LIVE: jalankan ulang agen di backend & Supabase
+    if (!isPreview && activeRunId && !activeRunId.startsWith("demo-")) {
+      stopReplayTimer();
+      setIsCallingApi(true);
+      setStatusMsg(null);
+      setNodes((prev) =>
+        prev.map((n) =>
+          n.code === "06"
+            ? { ...n, subtitle: "Menjalankan ulang agen...", durationLabel: "Revisi", status: "running" }
+            : n,
+        ),
       );
 
-      const timerId = window.setTimeout(() => {
-        const approvedSet = new Set(selectedBrandIds);
-        const dispatchedEntries: DispatchedInboxEntry[] = (
-          runData.proposals ?? []
-        )
-          .filter((prop) => approvedSet.has(prop.brand_id))
-          .map((prop) => {
-            const candidate = (runData.candidates ?? []).find(
-              (c) => c.brand_id === prop.brand_id,
-            );
-            return {
-              proposal_id: prop.proposal_id,
-              brand_name: candidate?.name ?? prop.brand_id,
-              status: "DISPATCHED",
-            };
-          });
-
-        const dispatchLog: AgentLogEntry = {
-          id: "log-7-dispatch",
-          step_number: 7,
-          tool_name: "dispatch_sponsorship_offer",
-          status: "SUCCESS",
-          message: `Mengirim ${dispatchedEntries.length} penawaran terpilih ke Mock Sponsor Inbox${
-            approvalNotes.trim()
-              ? ` · Catatan panitia: "${approvalNotes.trim()}"`
-              : ""
-          }.`,
-          duration_ms: 240,
-          created_at: new Date().toISOString(),
-        };
-
-        setRunData((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            status: "COMPLETED",
-            agent_logs: [...prev.agent_logs, dispatchLog],
-            proposals: (prev.proposals ?? []).map((prop) =>
-              approvedSet.has(prop.brand_id)
-                ? { ...prop, status: "DISPATCHED" }
-                : prop,
-            ),
-            dispatched_inbox: dispatchedEntries,
-          };
-        });
-        setIsApproving(false);
-        setStatusMsg(
-          `Simulasi selesai: ${dispatchedEntries.length} proposal berpindah ke status DISPATCHED (siap dicek di Modul 04 Inbox).`,
-        );
-      }, 750);
-
-      previewTimersRef.current.push(timerId);
-      return;
-    }
-
-    try {
-      const res = await fetch(
-        `${baseUrl}/api/agent/${encodeURIComponent(runData.run_id)}/approve`,
-        {
+      try {
+        const res = await fetch(`${baseUrl}${AGENT_API_PATHS.revise(activeRunId)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            approved_brand_ids: selectedBrandIds,
-            approval_notes: approvalNotes.trim(),
+            revision_note: trimmed,
+            include_coupon_default: includeCoupon,
+            is_exclusive: includeExclusivity,
+            use_gemini: true,
+            background: false,
           }),
-        },
-      );
-      if (!res.ok) throw new Error(await parseApiError(res));
+        });
+        if (!res.ok) {
+          const detail = await readApiErrorDetail(
+            res,
+            `Revisi gagal (status ${res.status}) di ${AGENT_API_PATHS.revise(activeRunId)}.`,
+          );
+          throw new Error(detail);
+        }
 
-      const approveBody = (await res.json()) as Record<string, unknown>;
-      const refreshRes = await fetch(
-        `${baseUrl}/api/agent/${encodeURIComponent(runData.run_id)}`,
-      );
-      let nextRun: AgentRunResponse;
-      if (refreshRes.ok) {
-        const refreshedRaw = (await refreshRes.json()) as Record<string, unknown>;
-        nextRun = normalizeRunResponse(refreshedRaw, runData.event_id);
-      } else {
-        nextRun = {
-          ...runData,
-          status: "APPROVED_DISPATCHING",
-          dispatched_inbox: Array.isArray(approveBody.inbox_entries)
-            ? (approveBody.inbox_entries as DispatchedInboxEntry[])
-            : runData.dispatched_inbox,
-        };
+        const data = (await res.json()) as LiveAgentRunResponse;
+        const mapped = mapLiveResponseToGateState(data);
+        const resolvedRunId = data.run_id ?? data.run?.id ?? activeRunId;
+
+        setActiveRunId(resolvedRunId);
+        onRunCreated?.(resolvedRunId);
+        setSelectedConflictWinnerId(null);
+        setLiveMeta(mapped.meta);
+        setCandidates(mapped.candidates);
+        setNodes(mapped.nodes);
+        setTrace(mapped.trace);
+        setGateStatus(
+          mapped.runStatus === "COMPLETED"
+            ? "approved"
+            : mapped.runStatus === "FAILED"
+              ? "rejected"
+              : "waiting_hitl",
+        );
+
+        if (typeof data.applied_revision?.include_coupon_default === "boolean") {
+          setIncludeCoupon(data.applied_revision.include_coupon_default);
+        }
+        if (typeof data.applied_revision?.is_exclusive === "boolean") {
+          setIncludeExclusivity(data.applied_revision.is_exclusive);
+        }
+
+        setRevisionNote("");
+        setShowRevisionInput(false);
+        setStatusMsg(
+          `Revisi selesai dijalankan (run baru: ${resolvedRunId}) — ${formatRevisionSummary(data.applied_revision)}.`,
+        );
+      } catch (err) {
+        setGateStatus("rejected");
+        setNodes((prev) =>
+          prev.map((n) =>
+            n.code === "06"
+              ? { ...n, subtitle: "Revisi gagal dikirim", durationLabel: nowTime, status: "rejected" }
+              : n,
+          ),
+        );
+        setErrorMsg(
+          err instanceof Error ? err.message : "Gagal menjalankan ulang agen untuk revisi.",
+        );
+      } finally {
+        setIsCallingApi(false);
       }
-
-      setRunData(nextRun);
-      onRunReady?.(nextRun);
-      setStatusMsg(
-        `Persetujuan dikirim (${selectedBrandIds.length} merek disetujui). Tool 6 dijalankan.`,
-      );
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "Gagal memanggil endpoint persetujuan /approve.",
-      );
-    } finally {
-      setIsApproving(false);
+      return;
     }
+
+    // MODE PRATINJAU (DEMO): perbarui shortlist demo secara lokal agar stage demo tetap jalan offline
+    const demoRev = applyDemoRevision(trimmed, includeCoupon, includeExclusivity, liveMeta);
+    setCandidates(demoRev.nextCandidates);
+    setIncludeCoupon(demoRev.nextCoupon);
+    setIncludeExclusivity(demoRev.nextExclusive);
+    setLiveMeta(demoRev.nextMeta);
+    if (
+      selectedConflictWinnerId &&
+      !demoRev.nextCandidates.some((c) => c.id === selectedConflictWinnerId)
+    ) {
+      setSelectedConflictWinnerId(null);
+    }
+    setGateStatus("waiting_hitl");
+    setNodes((prev) =>
+      prev.map((n) => {
+        if (n.code === "03") {
+          return {
+            ...n,
+            subtitle: `Replan ${demoRev.nextMeta.replanCount}x (revisi panitia)`,
+            durationLabel: `${demoRev.nextMeta.replanCount}x`,
+            status: "replan",
+          };
+        }
+        if (n.code === "06") {
+          return {
+            ...n,
+            subtitle: "Revisi selesai · menunggu persetujuan",
+            durationLabel: "Tertahan",
+            status: "waiting_hitl",
+          };
+        }
+        return n;
+      }),
+    );
+    setTrace((prev) => [
+      ...prev,
+      {
+        id: `tr-rev-${Date.now()}`,
+        nodeCode: "03",
+        timestamp: nowTime,
+        level: "warn",
+        title: "Simulasi revisi dijalankan ulang (Mode Pratinjau)",
+        detail: `Catatan: "${trimmed}" → ${demoRev.summary}.`,
+      },
+      {
+        id: `tr-rev-gate-${Date.now() + 1}`,
+        nodeCode: "06",
+        timestamp: nowTime,
+        level: "gate",
+        title: "Kembali ke HITL Gate",
+        detail: `${demoRev.nextCandidates.length} kandidat tersisa setelah revisi. Silakan tinjau & setujui.`,
+      },
+    ]);
+    setStatusMsg(
+      `Simulasi revisi diterapkan (${demoRev.summary}). Untuk eksekusi agen asli ke backend & Supabase, simpan acara di Tab 01/ lalu klik Live.`,
+    );
+    setRevisionNote("");
+    setShowRevisionInput(false);
   }
 
-  const statusMeta = runData ? STATUS_META[runData.status] : null;
-  const isAwaitingApproval = runData?.status === "AWAITING_HUMAN_AUTHORIZATION";
-  const isCompleted = runData?.status === "COMPLETED";
+  const displayEventName = eventName ?? "Festival Musik Indie Semarang";
+  const displayCity = eventCity ?? "Semarang";
 
   return (
-    <section className="w-full rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-sm sm:p-6">
-      {/* Header Modul */}
-      <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold tracking-tight text-slate-900">
-              Agen AI &amp; Approval Gate
-            </h2>
-            {isPreview && (
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
-                Mode Pratinjau
-              </span>
-            )}
-            {statusMeta && (
-              <span
-                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${statusMeta.className}`}
-              >
-                {statusMeta.label}
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-sm text-slate-500">
-            Pantau orkestrasi Tool 1–5, self-correction loop, dan kunci
-            persetujuan manusia sebelum Tool 6 mengirim penawaran.
-          </p>
-        </div>
-
-        {runData && (
-          <button
-            type="button"
-            onClick={handleResetPreview}
-            className="self-start rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:self-center"
-          >
-            Reset Trace
-          </button>
-        )}
-      </div>
-
+    <section className="flex flex-col gap-4">
       {/* Notifikasi Error / Status */}
       {errorMsg && (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="flex items-start gap-2.5 rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/10 px-4 py-3 text-xs text-[#FECDD3]"
         >
-          {errorMsg}
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#FB7185]" />
+          <span>{errorMsg}</span>
         </div>
       )}
       {statusMsg && !errorMsg && (
-        <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          {statusMsg}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C3F55B]/30 bg-[#C3F55B]/10 px-4 py-2.5 text-xs text-[#E5FBB3]">
+          <span className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 shrink-0 text-[#C3F55B]" />
+            <span>{statusMsg}</span>
+          </span>
+          {isPreview && (
+            <span className="rounded-full bg-[#C3F55B]/20 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#C3F55B]">
+              Mode Pratinjau
+            </span>
+          )}
         </div>
       )}
 
-      {/* Panel Kontrol Pemicu Agen */}
-      <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
-          <div className="md:col-span-5">
-            <p className="text-xs font-medium text-slate-500">Acara Aktif</p>
-            <p className="mt-1 text-sm font-semibold text-slate-900">
-              {eventTitle ?? "Festival Musik Indie Semarang (Pratinjau)"}
-            </p>
-            <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-              event_id: {eventId ?? "belum tersimpan di backend"}
-              {targetFund ? ` · target ${formatRupiah(targetFund)}` : ""}
-            </p>
+      {/* Top 4-Column Bento KPI Strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="sponsy-card flex flex-col justify-between rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#94A3B8]">
+              Status Pipeline Agen
+            </span>
+            <Bot className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
           </div>
+          <p className="mt-3 text-2xl font-bold tracking-tight text-[#F8FAFC] sm:text-[28px]">
+            {!isLoaded
+              ? "Siaga"
+              : gateStatus === "approved"
+                ? "Disetujui"
+                : gateStatus === "rejected"
+                  ? "Perlu Revisi"
+                  : isReplaying
+                    ? "Berjalan..."
+                    : "HITL Gate"}
+          </p>
+          <p className="mt-2 font-mono text-[11px] text-[#94A3B8]">
+            {activeRunId ? `run_id: ${activeRunId}` : "Belum ada eksekusi aktif"}
+          </p>
+        </div>
 
-          <div className="md:col-span-2">
-            <label
-              htmlFor="agent-radius"
-              className="mb-1 block text-xs font-medium text-slate-700"
-            >
-              Radius Awal (m)
-            </label>
-            <input
-              id="agent-radius"
-              type="number"
-              min={500}
-              step={500}
-              value={radiusMeters}
-              onChange={(e) => setRadiusMeters(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
+        <div className="sponsy-card flex flex-col justify-between rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#94A3B8]">
+              Self-Correction Loop
+            </span>
+            <RefreshCw
+              className={`h-4 w-4 text-[#FBBF24] ${isReplaying ? "animate-spin" : ""}`}
+              aria-hidden="true"
             />
           </div>
+          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[34px]">
+            {isLoaded ? `${liveMeta.replanCount}x` : "—"}
+          </p>
+          <p className="mt-2 text-[11px] text-[#94A3B8]">
+            {!isLoaded ? (
+              "Otomatis jika kandidat < ambang"
+            ) : liveMeta.replanCount > 0 ? (
+              <>
+                Perluasan otomatis{" "}
+                <span className="font-mono text-[#FBBF24]">
+                  {liveMeta.initialRadiusKm} km → {liveMeta.finalRadiusKm} km
+                </span>
+              </>
+            ) : (
+              <>
+                Stabil pada radius{" "}
+                <span className="font-mono text-[#C3F55B]">
+                  {liveMeta.finalRadiusKm} km
+                </span>
+              </>
+            )}
+          </p>
+        </div>
 
-          <div className="md:col-span-2">
-            <label
-              htmlFor="agent-min-fit"
-              className="mb-1 block text-xs font-medium text-slate-700"
-            >
-              Min Fit Score
-            </label>
-            <input
-              id="agent-min-fit"
-              type="number"
-              min={0}
-              max={100}
-              value={minFitScore}
-              onChange={(e) => setMinFitScore(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
-            />
+        <div className="sponsy-card-cobalt flex flex-col justify-between rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#CBD5E1]">
+              Proyeksi Shortlist Final
+            </span>
+            {isLoaded && (
+              <span className="rounded-full bg-[#C3F55B] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#090A0F]">
+                {String(projectedPct).replace(".", ",")}% target
+              </span>
+            )}
           </div>
+          <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[30px]">
+            {isLoaded ? formatRupiah(projectedTotal) : "—"}
+          </p>
+          <p className="mt-2 text-[11px] text-[#CBD5E1]">
+            {isLoaded
+              ? `${approvedShortlist.length} slot bebas bentrok · ${includeCoupon ? "kupon aktif" : "tanpa kupon"}`
+              : "Menunggu konfirmasi shortlist"}
+          </p>
+        </div>
 
-          <div className="flex flex-wrap gap-2 md:col-span-3 md:justify-end">
-            <button
-              type="button"
-              onClick={handleStartPreviewSimulation}
-              disabled={isApproving}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-            >
-              Simulasi Lokal
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleStartLiveRun()}
-              disabled={isStarting || !eventId}
-              title={
-                eventId
-                  ? "Panggil POST /api/agent/run"
-                  : "Simpan misi acara di tab 01 terlebih dahulu"
-              }
-              className="rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isStarting ? "Memulai..." : "Jalankan Agen AI"}
-            </button>
+        <div className="sponsy-card flex flex-col justify-between rounded-2xl p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#94A3B8]">
+              Keputusan HITL Gate
+            </span>
+            {isLoaded && isConflictResolved ? (
+              <ShieldCheck
+                className="h-4 w-4 text-[#C3F55B]"
+                aria-hidden="true"
+              />
+            ) : (
+              <ShieldAlert
+                className="h-4 w-4 text-[#FB7185]"
+                aria-hidden="true"
+              />
+            )}
           </div>
+          <p
+            className={`mt-3 text-2xl font-bold tracking-tight sm:text-[28px] ${
+              !isLoaded
+                ? "text-[#F8FAFC]"
+                : isConflictResolved
+                  ? "text-[#C3F55B]"
+                  : "text-[#FBBF24]"
+            }`}
+          >
+            {!isLoaded
+              ? "—"
+              : gateStatus === "approved"
+                ? "Terkunci"
+                : isConflictResolved
+                  ? "Siap Kunci"
+                  : "1 Konflik"}
+          </p>
+          <p className="mt-2 text-[11px] text-[#94A3B8]">
+            {!isLoaded
+              ? "Resolusi bentrok sebelum kirim"
+              : !hasConflictToResolve
+                ? "Tidak ada konflik eksklusivitas"
+                : isConflictResolved
+                  ? `Konflik ${activeConflictSubCategory} sudah ditentukan`
+                  : `Pilih 1 merek ${activeConflictSubCategory}`}
+          </p>
         </div>
       </div>
 
       {/* Empty State */}
-      {!runData && (
-        <div className="mt-5 rounded-xl border border-dashed border-slate-300 p-6 text-center">
-          <p className="text-sm font-medium text-slate-800">
-            Belum ada sesi orkestrasi agen yang dijalankan.
+      {!isLoaded && (
+        <div className="sponsy-card flex flex-col items-center justify-center rounded-2xl border-dashed border-[#272D40] px-6 py-12 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2563EB]/15 text-[#60A5FA] ring-1 ring-[#3B82F6]/30">
+            <Bot className="h-5 w-5" />
+          </div>
+          <h2 className="mt-4 text-base font-semibold text-[#F8FAFC]">
+            Orkestrasi 6-Node & Gerbang Approval Siap Dijalankan
+          </h2>
+          <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-[#94A3B8]">
+            Klik <strong className="text-[#F8FAFC]">Pratinjau Demo Agen</strong>{" "}
+            untuk melihat animasi trace 6 node,{" "}
+            <span className="font-mono text-[#FBBF24]">
+              self-correction loop 5 km → 10 km
+            </span>
+            , pengaturan{" "}
+            <span className="font-mono text-[#C3F55B]">include_coupon</span>,
+            dan simulasi{" "}
+            <span className="font-mono text-[#FDA4AF]">HITL Gate</span> untuk{" "}
+            {displayEventName} ({displayCity}).
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Klik <strong>Simulasi Lokal</strong> untuk mencoba alur Tool 1–5,
-            self-correction loop, dan Checkpoint HITL tanpa menunggu backend
-            Modul 03.
-          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleOpenPreview}
+              className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2.5 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span>Pratinjau Demo Agen</span>
+              <ArrowUpRight className="h-4 w-4" strokeWidth={2.25} />
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleRunLiveAgent()}
+              disabled={isCallingApi}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#272D40] bg-[#151822] px-4 py-2.5 text-xs font-semibold text-[#E2E8F0] transition hover:border-[#475569] hover:bg-[#1E2230] disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${isCallingApi ? "animate-spin" : ""}`}
+              />
+              <span>Jalankan Live API</span>
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Tampilan Run Aktif */}
-      {runData && (
-        <div className="mt-5 space-y-6">
-          {/* Strip Meta Run */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Run ID</p>
-              <p className="mt-1 truncate font-mono text-xs font-semibold text-slate-900">
-                {runData.run_id}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Self-Correction Loop
-              </p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-slate-900">
-                {runData.replan_count ?? 0} / 2 iterasi
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Radius Pencarian Aktif
-              </p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-slate-900">
-                {(runData.radius_meters ?? Number(radiusMeters)).toLocaleString(
-                  "id-ID",
-                )}{" "}
-                m
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Batas Min Fit Score
-              </p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-slate-900">
-                {runData.min_fit_score ?? Number(minFitScore)}
-              </p>
-            </div>
-          </div>
-
-          {statusMeta && (
-            <div className="rounded-xl border border-sky-100 bg-sky-50/70 px-4 py-3 text-sm text-slate-800">
-              <strong className="font-semibold text-sky-900">Status saat ini:</strong>{" "}
-              {statusMeta.desc}
-            </div>
-          )}
-
-          {/* Timeline Agent Trace Logs */}
-          <div>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900">
-                Jejak Eksekusi Agen (agent_logs)
-              </h3>
-              <span className="text-xs tabular-nums text-slate-500">
-                {runData.agent_logs.length} langkah tercatat
-              </span>
-            </div>
-
-            <ol className="space-y-2.5 border-l-2 border-slate-200 pl-4">
-              {runData.agent_logs.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="relative rounded-xl border border-slate-200 bg-white p-3.5"
+      {/* Main Content */}
+      {isLoaded && (
+        <>
+          {/* 03A — Diagram 6-Node + Self-Correction Loop */}
+          <div className="sponsy-card rounded-2xl p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
+                  <span className="font-mono text-xs font-bold text-[#3B82F6]">
+                    03A
+                  </span>
+                  <span>Alur Orkestrasi 6-Node & HITL Gate</span>
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                  Agen berhenti otomatis di Node{" "}
+                  <span className="font-mono text-[#FBBF24]">06</span> sampai
+                  panitia menyetujui resolusi konflik dan opsi paket.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {isPreview && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startDemoReplay(
+                        gateStatus === "approved" ? "approved" : "waiting_hitl",
+                      )
+                    }
+                    disabled={isReplaying}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#272D40] bg-[#151822] px-3 py-1.5 text-[11px] font-medium text-[#CBD5E1] transition hover:border-[#3B82F6] hover:text-[#F8FAFC] disabled:opacity-50"
+                  >
+                    <RotateCcw
+                      className={`h-3.5 w-3.5 ${isReplaying ? "animate-spin" : ""}`}
+                    />
+                    <span>Putar Ulang Trace</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleRunLiveAgent()}
+                  disabled={isCallingApi}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#272D40] bg-[#151822] px-3 py-1.5 text-[11px] font-medium text-[#CBD5E1] transition hover:border-[#475569] hover:text-[#F8FAFC] disabled:opacity-50"
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`absolute -left-[23px] top-4 h-3 w-3 rounded-full ring-4 ring-white ${logDotClass(entry.status)}`}
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isCallingApi ? "animate-spin" : ""}`}
                   />
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-slate-900">
-                        {TOOL_LABELS[entry.tool_name] ?? entry.tool_name}
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${logBadgeClass(entry.status)}`}
-                      >
-                        {entry.status}
-                      </span>
+                  <span>Live</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              {nodes.map((node, index) => {
+                const Icon = getNodeIcon(node.code, node.status);
+                const styles = getNodeStyles(node.status);
+                const isLast = index === nodes.length - 1;
+
+                return (
+                  <div key={node.id} className="relative flex items-stretch">
+                    <div
+                      className={`flex w-full flex-col justify-between rounded-xl border p-3.5 transition ${styles.card}`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold text-[#94A3B8]">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${styles.dot}`}
+                            />
+                            NODE {node.code}
+                          </span>
+                          <Icon
+                            className={`h-3.5 w-3.5 ${
+                              node.status === "waiting_hitl" ||
+                              node.status === "replan"
+                                ? "text-[#FBBF24]"
+                                : node.status === "approved" ||
+                                    node.status === "done"
+                                  ? "text-[#C3F55B]"
+                                  : node.status === "rejected"
+                                    ? "text-[#FB7185]"
+                                    : "text-[#60A5FA]"
+                            }`}
+                          />
+                        </div>
+                        <h3 className="mt-2.5 text-xs font-semibold text-[#F8FAFC]">
+                          {node.title}
+                        </h3>
+                        <p className="mt-1 text-[10px] leading-relaxed text-[#94A3B8]">
+                          {node.subtitle}
+                        </p>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#1E2230]/80 pt-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${styles.badge}`}
+                        >
+                          {styles.badgeText}
+                        </span>
+                        <span className="font-mono text-[10px] tabular-nums text-[#64748B]">
+                          {node.durationLabel}
+                        </span>
+                      </div>
                     </div>
-                    {typeof entry.duration_ms === "number" && (
-                      <span className="font-mono text-[11px] tabular-nums text-slate-400">
-                        {entry.duration_ms} ms
-                      </span>
+
+                    {!isLast && (
+                      <ArrowRight
+                        className="pointer-events-none absolute -right-2.5 top-1/2 z-10 hidden h-3.5 w-3.5 -translate-y-1/2 text-[#334155] xl:block"
+                        aria-hidden="true"
+                      />
                     )}
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                    {entry.message}
-                  </p>
-                </li>
-              ))}
-            </ol>
+                );
+              })}
+            </div>
+
+            {/* Self-Correction Loop Indicator Strip */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#FBBF24]/45 bg-[#FBBF24]/[0.05] px-3.5 py-2.5 text-[11px]">
+              <div className="flex items-center gap-2 text-[#FDE68A]">
+                <RefreshCw className="h-3.5 w-3.5 shrink-0 text-[#FBBF24]" />
+                <span>
+                  <strong className="font-semibold text-[#FBBF24]">
+                    Self-Correction Loop (03 → 02):
+                  </strong>{" "}
+                  {isPreview ? (
+                    <>
+                      Radius awal <span className="font-mono">5 km</span>{" "}
+                      menghasilkan 5 kandidat tanpa buffer — agen otomatis
+                      memperluas pencarian ke{" "}
+                      <span className="font-mono">10 km</span> dan menemukan{" "}
+                      <strong className="text-[#F8FAFC]">
+                        Surya Denim Lokal
+                      </strong>{" "}
+                      (5,7 km).
+                    </>
+                  ) : liveMeta.replanCount > 0 ? (
+                    <>
+                      Agen memperluas radius pencarian dari{" "}
+                      <span className="font-mono">
+                        {liveMeta.initialRadiusKm} km
+                      </span>{" "}
+                      ke{" "}
+                      <span className="font-mono">
+                        {liveMeta.finalRadiusKm} km
+                      </span>{" "}
+                      dan menemukan{" "}
+                      <strong className="text-[#F8FAFC]">
+                        {liveMeta.totalCandidates} kandidat
+                      </strong>
+                      .
+                    </>
+                  ) : (
+                    <>
+                      Kandidat pada radius awal{" "}
+                      <span className="font-mono">
+                        {liveMeta.finalRadiusKm} km
+                      </span>{" "}
+                      sudah mencukupi ({liveMeta.totalCandidates} kandidat)
+                      tanpa perlu replan.
+                    </>
+                  )}
+                </span>
+              </div>
+              <span className="rounded-full bg-[#FBBF24]/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#FBBF24]">
+                replan_count: {liveMeta.replanCount} / max 2
+              </span>
+            </div>
           </div>
 
-          {/* Checkpoint Human-in-the-Loop (Approval Gate) */}
-          {(isAwaitingApproval || isCompleted) &&
-            runData.candidates &&
-            runData.candidates.length > 0 && (
-              <div className="space-y-4 rounded-2xl border border-amber-200 bg-amber-50/40 p-4 sm:p-5">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
-                      Checkpoint Human-in-the-Loop (Wajib)
-                    </p>
-                    <h3 className="mt-0.5 text-base font-semibold text-slate-900">
-                      {isCompleted
-                        ? "Keputusan Persetujuan Sudah Dieksekusi"
-                        : "Pilih Merek untuk Diotorisasi ke Tool 6"}
-                    </h3>
-                    <p className="mt-1 text-xs text-slate-600">
-                      {isCompleted
-                        ? "Tool 6 (dispatch_sponsorship_offer) telah dijalankan sesuai pilihan panitia."
-                        : "Centang merek yang disetujui, tinjau bentrok eksklusivitas, lalu isi catatan sebelum mengirim penawaran."}
-                    </p>
-                  </div>
+          {/* Bottom 2-Column Workspace: 03B Trace Log + 03C HITL Gate Controls */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* LEFT — 03B Jejak Eksekusi Agen */}
+            <div className="sponsy-card flex flex-col gap-3 rounded-2xl p-4 sm:p-5 lg:col-span-5">
+              <div className="flex items-center justify-between gap-2 border-b border-[#1E2230] pb-3">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
+                  <span className="font-mono text-xs font-bold text-[#3B82F6]">
+                    03B
+                  </span>
+                  <span>Trace Eksekusi Agen</span>
+                </h2>
+                <span className="font-mono text-[11px] text-[#94A3B8]">
+                  {trace.length} entri log
+                </span>
+              </div>
 
-                  <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-right">
-                    <p className="text-[11px] text-slate-500">
-                      Total Nilai Terpilih ({selectedBrandIds.length} merek)
-                    </p>
-                    <p className="text-base font-bold tabular-nums text-slate-900">
-                      {formatRupiah(selectedTotalValue)}
-                    </p>
-                    <p
-                      className={`text-[11px] font-medium tabular-nums ${
-                        selectedCoveragePct >= 100
-                          ? "text-emerald-700"
-                          : "text-amber-700"
-                      }`}
+              <div className="flex max-h-[430px] flex-col gap-2.5 overflow-y-auto pr-1">
+                {trace.length === 0 ? (
+                  <p className="py-10 text-center text-xs text-[#94A3B8]">
+                    Menjalankan simulasi langkah awal...
+                  </p>
+                ) : (
+                  trace.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-[#1E2230] bg-[#0B0D13] p-3"
                     >
-                      {selectedCoveragePct.toLocaleString("id-ID", {
-                        maximumFractionDigits: 1,
-                      })}
-                      % dari target
-                    </p>
-                  </div>
-                </div>
-
-                {/* Peringatan Konflik Eksklusivitas */}
-                {activeConflicts.length > 0 && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
-                  >
-                    <p className="font-semibold">
-                      Peringatan Bentrok Eksklusivitas Terdeteksi
-                    </p>
-                    <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                      {activeConflicts.map((group) => (
-                        <li key={group.sub_category}>
-                          <strong className="font-semibold">
-                            {formatSubCategory(group.sub_category)}:
-                          </strong>{" "}
-                          {group.message}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${getTraceLevelBadge(item.level)}`}
+                        >
+                          NODE {item.nodeCode}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums text-[#64748B]">
+                          <Clock className="h-3 w-3" />
+                          {item.timestamp}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
+                        {item.level === "success" && (
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#C3F55B]" />
+                        )}
+                        {item.level === "warn" && (
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FBBF24]" />
+                        )}
+                        {item.level === "gate" && (
+                          <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[#FB7185]" />
+                        )}
+                        <span>{item.title}</span>
+                      </h3>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#94A3B8]">
+                        {item.detail}
+                      </p>
+                    </div>
+                  ))
                 )}
+              </div>
+            </div>
 
-                {/* Daftar Kandidat & Bundle */}
-                <div className="space-y-2.5">
-                  {runData.candidates.map((candidate) => {
-                    const checked = selectedBrandIds.includes(candidate.brand_id);
-                    const bundle = bundleByBrand.get(candidate.brand_id);
-                    const proposal = proposalByBrand.get(candidate.brand_id);
-                    const isInActiveConflict = activeConflicts.some((g) =>
-                      g.brand_ids.includes(candidate.brand_id),
-                    );
+            {/* RIGHT — 03C Panel Keputusan HITL Gate */}
+            <div className="sponsy-card flex flex-col gap-4 rounded-2xl p-4 sm:p-5 lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2230] pb-3">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
+                  <span className="font-mono text-xs font-bold text-[#3B82F6]">
+                    03C
+                  </span>
+                  <span>Keputusan HITL Gate & Opsi Paket</span>
+                </h2>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+                    gateStatus === "approved"
+                      ? "bg-[#C3F55B] text-[#090A0F]"
+                      : "bg-[#FBBF24]/15 text-[#FBBF24] ring-1 ring-[#FBBF24]/40"
+                  }`}
+                >
+                  {gateStatus === "approved"
+                    ? "TERKUNCI & DISETUJUI"
+                    : "MENUNGGU KEPUTUSAN"}
+                </span>
+              </div>
 
-                    return (
-                      <label
-                        key={candidate.brand_id}
-                        className={`flex cursor-pointer flex-col gap-3 rounded-xl border bg-white p-4 transition sm:flex-row sm:items-start sm:justify-between ${
-                          checked
-                            ? isInActiveConflict
-                              ? "border-rose-300 ring-1 ring-rose-100"
-                              : "border-sky-400 ring-1 ring-sky-100"
-                            : "border-slate-200 opacity-75"
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={isCompleted || isApproving}
-                            onChange={() =>
-                              toggleBrandSelection(candidate.brand_id)
+              {/* 1. Resolusi Konflik Eksklusivitas */}
+              {hasConflictToResolve && (
+                <div className="rounded-xl border border-[#FB7185]/45 bg-[#FB7185]/[0.06] p-3.5">
+                  <div className="flex items-start gap-2 text-xs text-[#FFE4E6]">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FB7185]" />
+                    <div>
+                      <p className="font-semibold text-[#FDA4AF]">
+                        Wajib Pilih 1 Pemenang — Sub-Kategori{" "}
+                        <code className="rounded bg-[#FB7185]/15 px-1.5 py-0.5 font-mono text-[11px]">
+                          {activeConflictSubCategory}
+                        </code>
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#FECDD3]/90">
+                        Demi menjaga eksklusivitas kategori, hanya satu merek
+                        pada sub-kategori ini yang diteruskan ke Tab 04/
+                        Proposal & Inbox.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {conflictCandidates.map((brand) => {
+                      const chosen = selectedConflictWinnerId === brand.id;
+                      return (
+                        <button
+                          key={brand.id}
+                          type="button"
+                          disabled={isApprovedLocked}
+                          onClick={() => {
+                            setSelectedConflictWinnerId(brand.id);
+                            setErrorMsg(null);
+                            if (gateStatus === "approved") {
+                              setGateStatus("waiting_hitl");
                             }
-                            className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 disabled:cursor-not-allowed"
-                          />
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-slate-900">
-                                {candidate.name}
-                              </span>
-                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                                {candidate.category} ·{" "}
-                                {formatSubCategory(candidate.sub_category)}
-                              </span>
-                              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-sky-800">
-                                Fit {candidate.fit_score}
-                              </span>
-                              {proposal && (
-                                <span
-                                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${PROPOSAL_STATUS_STYLE[proposal.status]}`}
-                                >
-                                  {proposal.status}
-                                </span>
+                          }}
+                          className={`flex flex-col items-start rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-75 ${
+                            chosen
+                              ? "border-[#C3F55B] bg-[#C3F55B]/[0.09] shadow-[0_0_20px_-12px_rgba(195,245,91,0.8)]"
+                              : "border-[#272D40] bg-[#0B0D13] hover:border-[#FB7185]/60"
+                          }`}
+                        >
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#F8FAFC]">
+                              {brand.name}
+                            </span>
+                            <span
+                              className={`flex h-5 w-5 items-center justify-center rounded-full border ${
+                                chosen
+                                  ? "border-[#C3F55B] bg-[#C3F55B] text-[#090A0F]"
+                                  : "border-[#334155] text-transparent"
+                              }`}
+                            >
+                              <Check className="h-3 w-3" strokeWidth={3} />
+                            </span>
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-[#94A3B8]">
+                            <span className="font-bold text-[#C3F55B]">
+                              Fit {formatScore(brand.fit_score)}
+                            </span>
+                            <span>·</span>
+                            <span>
+                              {formatRupiah(
+                                getDealForCandidate(
+                                  brand,
+                                  includeCoupon,
+                                  includeExclusivity,
+                                  liveMeta.exclMult,
+                                ),
                               )}
-                            </div>
-
-                            <p className="mt-1 text-xs text-slate-600">
-                              {candidate.reason}
-                            </p>
-
-                            {bundle && (
-                              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
-                                <span>
-                                  Tier:{" "}
-                                  <strong className="text-slate-800">
-                                    {bundle.tier_name}
-                                  </strong>
-                                </span>
-                                <span>
-                                  Kupon:{" "}
-                                  <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-slate-800">
-                                    {bundle.coupon_code}
-                                  </code>
-                                </span>
-                                <span>
-                                  Aset:{" "}
-                                  {bundle.allocated_assets
-                                    .map((a) => `${a.asset_code} x${a.qty}`)
-                                    .join(", ")}
-                                </span>
-                              </div>
-                            )}
-
-                            {proposal && (
-                              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
-                                {proposal.proposal_pdf_url ? (
-                                  <a
-                                    href={proposal.proposal_pdf_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="font-medium text-sky-700 underline underline-offset-2"
-                                  >
-                                    PDF Proposal
-                                  </a>
-                                ) : (
-                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-500">
-                                    PDF Proposal (simulasi)
-                                  </span>
-                                )}
-                                {proposal.mou_pdf_url ? (
-                                  <a
-                                    href={proposal.mou_pdf_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="font-medium text-sky-700 underline underline-offset-2"
-                                  >
-                                    PDF MoU
-                                  </a>
-                                ) : (
-                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-500">
-                                    PDF MoU (simulasi)
-                                  </span>
-                                )}
-                              </div>
+                            </span>
+                            {brand.recommended && (
+                              <span className="rounded bg-[#2563EB]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#93C5FD]">
+                                Rekomendasi
+                              </span>
                             )}
                           </div>
-                        </div>
-
-                        <div className="shrink-0 pl-7 text-left sm:pl-0 sm:text-right">
-                          <p className="text-sm font-bold tabular-nums text-slate-900">
-                            {bundle
-                              ? formatRupiah(bundle.package_price)
-                              : `${formatRupiah(candidate.budget_range[0])} – ${formatRupiah(candidate.budget_range[1])}`}
-                          </p>
-                          <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
-                            Jarak {candidate.distance_km.toLocaleString("id-ID")}{" "}
-                            km
-                          </p>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-
-                {/* Catatan Persetujuan & Tombol Eksekusi Tool 6 */}
-                {!isCompleted && (
-                  <div className="space-y-3 border-t border-amber-200 pt-4">
-                    <div>
-                      <label
-                        htmlFor="approval-notes"
-                        className="mb-1 block text-xs font-medium text-slate-700"
-                      >
-                        Catatan Otorisasi Panitia (approval_notes)
-                      </label>
-                      <textarea
-                        id="approval-notes"
-                        rows={2}
-                        value={approvalNotes}
-                        onChange={(e) => setApprovalNotes(e.target.value)}
-                        placeholder="Contoh: Prioritaskan Kopi Senja untuk eksklusivitas kedai kopi."
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-xs text-slate-600">
-                        Mengklik tombol ini akan memanggil{" "}
-                        <code className="rounded bg-white px-1 py-0.5 font-mono text-[11px] text-slate-800">
-                          POST /api/agent/{runData.run_id}/approve
-                        </code>
-                        {isPreview ? " (mode simulasi lokal)." : "."}
-                      </p>
-
-                      <button
-                        type="button"
-                        disabled={isApproving || selectedBrandIds.length === 0}
-                        onClick={() => void handleApproveDispatch()}
-                        className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {isApproving
-                          ? "Mengirim Penawaran..."
-                          : `Setujui & Kirim ${selectedBrandIds.length} Penawaran`}
-                      </button>
-                    </div>
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
+                </div>
+              )}
 
-                {/* Ringkasan Dispatched setelah COMPLETED */}
-                {isCompleted &&
-                  runData.dispatched_inbox &&
-                  runData.dispatched_inbox.length > 0 && (
-                    <div className="rounded-xl border border-emerald-200 bg-white p-4">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-                        Hasil Tool 6 · Masuk ke Mock Sponsor Inbox
-                      </p>
-                      <ul className="mt-2 space-y-1.5 text-xs">
-                        {runData.dispatched_inbox.map((item) => (
-                          <li
-                            key={item.proposal_id}
-                            className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5 last:border-0 last:pb-0"
-                          >
-                            <span className="font-medium text-slate-800">
-                              {item.brand_name}
-                            </span>
-                            <span className="rounded-full bg-sky-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-800">
-                              {item.status}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+              {/* 2. Toggles: include_coupon & eksklusivitas */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <label
+                  className={`flex items-start justify-between gap-3 rounded-xl border border-[#1E2230] bg-[#0B0D13] p-3.5 transition ${
+                    isApprovedLocked
+                      ? "cursor-not-allowed opacity-75"
+                      : "cursor-pointer hover:border-[#3B82F6]/60"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
+                      <Tag className="h-3.5 w-3.5 text-[#C3F55B]" />
+                      <span>Sertakan Kode Kupon</span>
                     </div>
-                  )}
+                    <p className="mt-1 text-[10px] leading-relaxed text-[#94A3B8]">
+                      Aktifkan{" "}
+                      <code className="font-mono text-[#CBD5E1]">
+                        include_coupon
+                      </code>{" "}
+                      untuk kode aktivasi & tracking konversi CPA
+                      {liveMeta.avgCpa
+                        ? ` (${formatRupiah(liveMeta.avgCpa)})`
+                        : ""}
+                      . Jika dimatikan, komponen konversi dinolkan (fokus ROI
+                      eksposur).
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    disabled={isApprovedLocked}
+                    checked={includeCoupon}
+                    onChange={(e) => {
+                      setIncludeCoupon(e.target.checked);
+                      if (gateStatus === "approved") {
+                        setGateStatus("waiting_hitl");
+                      }
+                    }}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#C3F55B] disabled:cursor-not-allowed"
+                  />
+                </label>
+
+                <label
+                  className={`flex items-start justify-between gap-3 rounded-xl border border-[#1E2230] bg-[#0B0D13] p-3.5 transition ${
+                    isApprovedLocked
+                      ? "cursor-not-allowed opacity-75"
+                      : "cursor-pointer hover:border-[#3B82F6]/60"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#60A5FA]" />
+                      <span>Eksklusif Kategori {liveMeta.exclMult}x</span>
+                    </div>
+                    <p className="mt-1 text-[10px] leading-relaxed text-[#94A3B8]">
+                      Kalikan nilai semua paket terpilih dengan{" "}
+                      <span className="font-mono text-[#C3F55B]">
+                        {liveMeta.exclMult}x
+                      </span>{" "}
+                      untuk proteksi eksklusivitas sub-kategori.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    disabled={isApprovedLocked}
+                    checked={includeExclusivity}
+                    onChange={(e) => {
+                      setIncludeExclusivity(e.target.checked);
+                      if (gateStatus === "approved") {
+                        setGateStatus("waiting_hitl");
+                      }
+                    }}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#C3F55B] disabled:cursor-not-allowed"
+                  />
+                </label>
               </div>
-            )}
-        </div>
+
+              {/* 3. Ringkasan Shortlist yang Akan Masuk Proposal */}
+              <div className="rounded-xl border border-[#1E2230] bg-[#0B0D13] p-3.5">
+                <div className="flex items-center justify-between gap-2 pb-2">
+                  <span className="text-[11px] font-semibold text-[#CBD5E1]">
+                    Shortlist Siap Diajukan ({approvedShortlist.length} Merek)
+                  </span>
+                  <span className="font-mono text-[11px] font-bold text-[#C3F55B]">
+                    {formatRupiah(projectedTotal)}
+                  </span>
+                </div>
+                <div className="divide-y divide-[#1E2230]/70">
+                  {approvedShortlist.length === 0 ? (
+                    <p className="py-4 text-center text-[11px] text-[#94A3B8]">
+                      Belum ada kandidat di shortlist.
+                    </p>
+                  ) : (
+                    approvedShortlist.map((brand) => {
+                      const isTentativeConflict =
+                        brand.has_conflict && !selectedConflictWinnerId;
+                      return (
+                        <div
+                          key={brand.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-medium text-[#F8FAFC]">
+                              {brand.name}
+                            </span>
+                            <span className="ml-2 text-[10px] text-[#94A3B8]">
+                              {brand.matched_tier} ·{" "}
+                              {formatSubCategory(brand.sub_category)}
+                            </span>
+                            {isTentativeConflict && (
+                              <span className="ml-2 rounded bg-[#FBBF24]/15 px-1.5 py-0.5 font-mono text-[9px] text-[#FBBF24]">
+                                belum dipilih
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono text-[11px] font-semibold tabular-nums text-[#E2E8F0]">
+                            {formatRupiah(
+                              getDealForCandidate(
+                                brand,
+                                includeCoupon,
+                                includeExclusivity,
+                                liveMeta.exclMult,
+                              ),
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* Revision input */}
+                            {showRevisionInput && !isApprovedLocked && (
+                <div className="rounded-xl border border-[#272D40] bg-[#0B0D13] p-3">
+                  <label className="block text-[11px] font-medium text-[#CBD5E1]">
+                    Catatan revisi untuk agen / tim panitia
+                  </label>
+                  <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="text"
+                      value={revisionNote}
+                      disabled={isCallingApi}
+                      onChange={(e) => setRevisionNote(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !isCallingApi) {
+                          void handleRequestRevision();
+                        }
+                      }}
+                      placeholder="Contoh: Tambah kandidat fintech dengan budget > Rp4 jt"
+                      className="flex-1 rounded-xl border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none placeholder:text-[#64748B] focus:border-[#3B82F6] disabled:opacity-50"
+                    />
+                    <button
+                      type="button"
+                      disabled={isCallingApi}
+                      onClick={() => void handleRequestRevision()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#FB7185]/45 bg-[#FB7185]/15 px-3.5 py-2 text-xs font-semibold text-[#FDA4AF] transition hover:bg-[#FB7185]/25 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${isCallingApi ? "animate-spin" : ""}`}
+                      />
+                      <span>
+                        {isCallingApi ? "Menjalankan..." : "Kirim & Jalankan Ulang"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Action Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#1E2230] pt-3">
+                <button
+                  type="button"
+                  disabled={isApprovedLocked}
+                  onClick={() => setShowRevisionInput((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#272D40] bg-[#151822] px-4 py-2 text-xs font-semibold text-[#CBD5E1] transition hover:border-[#FB7185]/60 hover:text-[#FDA4AF] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  <span>Minta Revisi</span>
+                </button>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {gateStatus !== "approved" ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleApproveGate()}
+                      disabled={!isConflictResolved || isCallingApi}
+                      className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>Setujui & Kunci Shortlist</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onNextStep}
+                      className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
+                    >
+                      <span>Lanjut ke 04/ Proposal & Inbox</span>
+                      <ArrowUpRight className="h-4 w-4" strokeWidth={2.5} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
       )}
     </section>
   );
