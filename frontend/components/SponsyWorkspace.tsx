@@ -46,6 +46,7 @@ export default function SponsyWorkspace() {
   const [activeMatch, setActiveMatch] = useState<BrandMatchResponse | null>(
     null,
   );
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [approvedPayload, setApprovedPayload] =
     useState<ApprovedShortlistPayload | null>(null);
   const [isPreviewActive, setIsPreviewActive] = useState(false);
@@ -64,6 +65,7 @@ export default function SponsyWorkspace() {
       activeEventIdRef.current !== data.event.id
     ) {
       activeRunIdRef.current = null;
+      setActiveRunId(null);
       setActiveMatch(null);
       setApprovedPayload(null);
     }
@@ -72,11 +74,21 @@ export default function SponsyWorkspace() {
     setActiveSummary(data);
   }, []);
 
+  const handleRunCreated = useCallback((runId: string) => {
+    if (activeRunIdRef.current && activeRunIdRef.current !== runId) {
+      setActiveMatch(null);
+      setApprovedPayload(null);
+    }
+    activeRunIdRef.current = runId;
+    setActiveRunId(runId);
+  }, []);
+
   const handleApproved = useCallback((payload: ApprovedShortlistPayload) => {
     if (activeRunIdRef.current && activeRunIdRef.current !== payload.runId) {
       setActiveMatch(null);
     }
     activeRunIdRef.current = payload.runId;
+    setActiveRunId(payload.runId);
     if (payload.runId.startsWith("demo-")) {
       setIsPreviewActive(true);
     }
@@ -98,6 +110,7 @@ export default function SponsyWorkspace() {
   function handleResetEvent() {
     activeEventIdRef.current = null;
     activeRunIdRef.current = null;
+    setActiveRunId(null);
     setActiveSummary(null);
     setActiveMatch(null);
     setApprovedPayload(null);
@@ -109,7 +122,7 @@ export default function SponsyWorkspace() {
   function hasStepData(stepId: StepId): boolean {
     if (stepId === "audiens") return Boolean(activeSummary);
     if (stepId === "merek") return Boolean(activeMatch);
-    if (stepId === "agen") return Boolean(approvedPayload);
+    if (stepId === "agen") return Boolean(activeRunId || approvedPayload);
     return Boolean(
       approvedPayload && approvedPayload.approvedCandidates.length > 0,
     );
@@ -184,11 +197,11 @@ export default function SponsyWorkspace() {
               </div>
             )}
 
-            {approvedPayload && (
+            {activeRunId && (
               <span className="hidden rounded-full border border-[#1E2230] bg-[#101218] px-3 py-1 font-mono text-[11px] text-[#94A3B8] lg:inline-flex">
                 run:{" "}
                 <span className="ml-1 text-[#E2E8F0]">
-                  {approvedPayload.runId.slice(0, 12)}
+                  {activeRunId.slice(0, 12)}
                 </span>
               </span>
             )}
@@ -267,7 +280,7 @@ export default function SponsyWorkspace() {
 
       {/* Main Content */}
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
-        {activeStep === "audiens" ? (
+        {activeStep === "audiens" && (
           <AudienceCard
             key={`audience-${resetCounter}`}
             initialData={activeSummary}
@@ -275,10 +288,11 @@ export default function SponsyWorkspace() {
             onNextStep={() => setActiveStep("merek")}
             onPreviewChange={handlePreviewChange}
           />
-        ) : activeStep === "merek" ? (
+        )}
+        {activeStep === "merek" && (
           <BrandCompare
             key={`brand-${resetCounter}`}
-            runId={approvedPayload?.runId ?? null}
+            runId={activeRunId}
             eventCity={activeSummary?.event.city ?? null}
             eventCategories={activeSummary?.event.target_categories ?? []}
             targetFund={activeSummary?.event.target_fund ?? null}
@@ -290,19 +304,22 @@ export default function SponsyWorkspace() {
             onNextStep={() => setActiveStep("agen")}
             onPreviewChange={handlePreviewChange}
           />
-        ) : activeStep === "agen" ? (
+        )}
+        <div className={activeStep === "agen" ? "block" : "hidden"}>
           <AgentTraceGate
-            key={`agent-${resetCounter}`}
+            key={`agent-${resetCounter}-${activeSummary?.event.id ?? "none"}`}
             eventId={activeSummary?.event.id ?? null}
-            runId={approvedPayload?.runId ?? null}
+            runId={activeRunId}
             eventName={activeSummary?.event.title ?? null}
             eventCity={activeSummary?.event.city ?? null}
             targetFund={activeSummary?.event.target_fund ?? null}
+            onRunCreated={handleRunCreated}
             onApproved={handleApproved}
             onNextStep={() => setActiveStep("dokumen")}
             onPreviewChange={handlePreviewChange}
           />
-        ) : (
+        </div>
+        {activeStep === "dokumen" && (
           <ProposalInbox
             key={`inbox-${resetCounter}-${approvedPayload?.approvedAt ?? "init"}`}
             runId={approvedPayload?.runId ?? null}
@@ -325,7 +342,7 @@ export default function SponsyWorkspace() {
             · Workspace Modular Tim
           </span>
           <span className="font-mono text-[11px] text-[#94A3B8]">
-            Data audiens diproses anonim (tanpa PII &amp; gender)
+            Data audiens diproses anonim (tanpa PII & gender)
           </span>
         </div>
       </footer>
