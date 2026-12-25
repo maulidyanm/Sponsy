@@ -168,8 +168,9 @@ CREATE TABLE IF NOT EXISTS activation_bundles (
     tier_name        TEXT NOT NULL,
     package_price    BIGINT NOT NULL CHECK (package_price > 0),
     is_exclusive     BOOLEAN NOT NULL DEFAULT FALSE,
-    discount_offer   TEXT NOT NULL,
-    coupon_code      TEXT NOT NULL,
+    include_coupon   BOOLEAN NOT NULL DEFAULT TRUE,
+    discount_offer   TEXT,
+    coupon_code      TEXT,
     estimated_claims INTEGER NOT NULL DEFAULT 0 CHECK (estimated_claims >= 0),
     allocated_assets JSONB NOT NULL DEFAULT '[]'::jsonb
                      CHECK (jsonb_typeof(allocated_assets) = 'array'),

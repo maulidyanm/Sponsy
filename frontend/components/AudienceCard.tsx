@@ -990,7 +990,7 @@ export default function AudienceCard({
                 id="event-target-fund"
                 type="number"
                 min={1}
-                step={500000}
+                step={1}
                 required
                 value={targetFund}
                 onChange={(e) => setTargetFund(e.target.value)}
