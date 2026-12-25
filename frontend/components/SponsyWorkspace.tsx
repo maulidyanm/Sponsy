@@ -143,17 +143,15 @@ export default function SponsyWorkspace() {
             onClick={() => setActiveStep("audiens")}
             className="flex items-center gap-2 text-left transition hover:opacity-90"
           >
-            <TrendingUp
-              className="h-5 w-5 text-[#C3F55B]"
-              strokeWidth={2.25}
-              aria-hidden="true"
+            <img
+              src="/logosponsy2_nobg.png"
+              alt="Sponsy AI"
+              className="h-9 w-auto shrink-0 origin-left scale-250 object-contain"
             />
-            <span className="text-[19px] font-bold tracking-tight text-[#F8FAFC]">
-              Sponsy
-            </span>
-            <span className="rounded bg-[#2563EB]/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-[#60A5FA] ring-1 ring-[#3B82F6]/30">
+            {/* Hapus span di bawah ini kalau badge AI tidak mau ditampilkan */}
+            {/* <span className="rounded bg-[#2563EB]/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-[#60A5FA] ring-1 ring-[#3B82F6]/30">
               AI
-            </span>
+            </span> */}
           </button>
 
           {/* Center Active Event Pill */}
