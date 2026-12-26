@@ -1,27 +1,34 @@
-"""Modul Anggota 2 (Direktori Merek & Lokasi) untuk Sponsy.
+"""Modul Anggota 2 (Direktori Merek & Lokasi) untuk Sponsy — Opsi B.
 
-Berisi:
-- Tool 3: search_brand_directory(...)
-  * Mengambil kandidat merek sintetis dari tabel `brands` (Supabase)
-  * Verifikasi lokasi via OpenStreetMap Overpass API + fallback `geo_cache`
-  * Menghitung `fit_score` deterministik (0-100) + `budget_fit`
-  * Mendeteksi konflik eksklusivitas berdasarkan `sub_category` kembar
-- FastAPI Router:
-  * GET /api/brands/match/{run_id}
+Alur utama (Tool 3: search_brand_directory):
+1. Resolusi koordinat pusat venue (event_coordinates -> city_center_fallback -> default Semarang).
+2. Ambil titik usaha asli bernama dari OpenStreetMap Overpass API (cache berbasis koordinat).
+   - Utamakan maks 15 tempat bernama terdekat per kategori dari OSM.
+   - Deduplikasi elemen node/way ganda & saring keluar entri sintetis (900001..900099).
+3. Petakan tag OSM ke taxonomy kategori/sub_category baku Sponsy, lalu simulasikan atribut B2B
+   (budget, target audiens, sandbox_email) secara deterministik (hash SHA-256).
+4. Upsert otomatis tempat OSM ke tabel `brands` Supabase (on_conflict=brand_code) agar
+   mendapat UUID sah dan aman terhadap Foreign Key `activation_bundles` serta guard `agent_tool.py`.
+5. Bila Overpass API gagal/timeout/kosong, otomatis fallback ke data `brands` yang sudah ada.
+6. Hitung `fit_score` deterministik (0-100), `budget_fit`, dan deteksi grup konflik `sub_category`.
 
-Uji mandiri (tanpa menyalakan uvicorn / mengubah database):
-- Default (pakai cache/fallback) : python backend/tools/brand_tool.py --test
-- Uji perluas radius 10 km       : python backend/tools/brand_tool.py --test --radius 10000
-- Uji sinyal needs_replan        : python backend/tools/brand_tool.py --test --categories "Skincare"
-- Uji tembak Overpass API live   : python backend/tools/brand_tool.py --test --live-overpass
+FastAPI Router:
+- GET /api/brands/match/{run_id} (menyertakan `city`, `venue_name`, dan `center_coords` pada snapshot)
+
+Uji mandiri CLI (default TIDAK menulis ke Supabase):
+- Default Semarang (preview)   : python backend/tools/brand_tool.py --test --live-overpass
+- Uji kota lain (Surakarta)    : python backend/tools/brand_tool.py --test --city Surakarta --live-overpass
+- Uji + sinkron ke Supabase    : python backend/tools/brand_tool.py --test --city Surakarta --live-overpass --sync-db
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
+import re
 import sys
 import uuid
 from collections import defaultdict
@@ -50,7 +57,10 @@ router = APIRouter(prefix="/api/brands", tags=["Direktori Merek & Lokasi"])
 OVERPASS_API_URL = os.getenv(
     "OVERPASS_API_URL", "https://overpass-api.de/api/interpreter"
 ).strip()
-OVERPASS_TIMEOUT_SEC = 8
+OVERPASS_FALLBACK_URL = os.getenv("OVERPASS_FALLBACK_URL", "").strip()
+OVERPASS_TIMEOUT_SEC = 10
+MAX_OSM_PER_CATEGORY = 15
+OVERPASS_ELEMENT_LIMIT = 150
 
 # Fallback koordinat pusat kota bila venue_lat/venue_lng pada tabel events bernilai NULL
 CITY_CENTER_FALLBACK: dict[str, tuple[float, float]] = {
@@ -61,29 +71,237 @@ CITY_CENTER_FALLBACK: dict[str, tuple[float, float]] = {
     "demak": (-6.8948, 110.6380),
     "kudus": (-6.8048, 110.8405),
     "solo": (-7.5755, 110.8243),
+    "surakarta": (-7.5755, 110.8243),
     "yogyakarta": (-7.7956, 110.3695),
+    "jogja": (-7.7956, 110.3695),
 }
 
-# Pemetaan kategori industri ke selector tag OpenStreetMap Overpass QL
+CANONICAL_CATEGORY_NAMES: dict[str, str] = {
+    "f&b": "F&B",
+    "gaya hidup": "Gaya Hidup",
+    "fesyen": "Fesyen",
+    "skincare": "Skincare",
+    "fintech": "Fintech",
+    "telekomunikasi": "Telekomunikasi",
+}
+
+STANDARD_CATEGORY_ORDER: list[str] = [
+    "F&B",
+    "Gaya Hidup",
+    "Fesyen",
+    "Skincare",
+    "Fintech",
+    "Telekomunikasi",
+]
+
+# Pemetaan kategori industri ke selector tag OpenStreetMap Overpass QL (wajib memiliki tag name)
 CATEGORY_TO_OSM_FILTERS: dict[str, list[str]] = {
     "f&b": [
-        'nwr["amenity"~"cafe|restaurant|fast_food|ice_cream"]',
-        'nwr["shop"="bakery"]',
+        'nwr["amenity"~"cafe|restaurant|fast_food|ice_cream"]["name"]',
+        'nwr["shop"~"bakery|coffee|beverages|pastry"]["name"]',
     ],
     "gaya hidup": [
-        'nwr["office"="coworking"]',
-        'nwr["craft"="photographer"]',
-        'nwr["amenity"="community_centre"]',
-        'nwr["shop"="music"]',
-        'nwr["leisure"="fitness_centre"]',
+        'nwr["office"="coworking"]["name"]',
+        'nwr["craft"="photographer"]["name"]',
+        'nwr["shop"="music"]["name"]',
+        'nwr["leisure"~"fitness_centre|sports_centre"]["name"]',
     ],
-    "fesyen": ['nwr["shop"~"clothes|fashion|shoes|boutique"]'],
-    "skincare": ['nwr["shop"~"cosmetics|beauty|chemist"]'],
-    "fintech": ['nwr["amenity"~"bank|atm"]', 'nwr["office"="financial"]'],
+    "fesyen": [
+        'nwr["shop"~"clothes|fashion|shoes|boutique|second_hand"]["name"]',
+    ],
+    "skincare": [
+        'nwr["shop"~"cosmetics|beauty|chemist|perfumery"]["name"]',
+    ],
+    "fintech": [
+        'nwr["amenity"="bank"]["name"]',
+        'nwr["office"="financial"]["name"]',
+        'nwr["amenity"="atm"]["name"]',
+    ],
     "telekomunikasi": [
-        'nwr["shop"~"mobile_phone|telecommunication"]',
-        'nwr["office"="telecommunication"]',
+        'nwr["shop"~"mobile_phone|telecommunication"]["name"]',
+        'nwr["office"="telecommunication"]["name"]',
     ],
+}
+
+# Profil simulasi B2B deterministik selaras dengan taxonomy ALLOWED_INTERESTS & ALLOWED_SPENDING_TIERS
+SUB_CATEGORY_PROFILES: dict[str, dict[str, Any]] = {
+    "kedai_kopi": {
+        "budget_min_range": (3_000_000, 5_000_000),
+        "budget_max_range": (6_500_000, 11_000_000),
+        "age_min_range": (18, 22),
+        "age_max_range": (26, 34),
+        "interests": ["kopi", "musik_indie", "kuliner", "fotografi"],
+        "spending": ["low", "mid", "high"],
+    },
+    "minuman_kekinian": {
+        "budget_min_range": (2_500_000, 3_500_000),
+        "budget_max_range": (5_500_000, 7_500_000),
+        "age_min_range": (17, 19),
+        "age_max_range": (24, 28),
+        "interests": ["kuliner", "musik_indie", "kopi", "streetwear"],
+        "spending": ["low", "mid"],
+    },
+    "dessert_kafe": {
+        "budget_min_range": (3_500_000, 4_500_000),
+        "budget_max_range": (7_000_000, 10_000_000),
+        "age_min_range": (17, 20),
+        "age_max_range": (26, 32),
+        "interests": ["kuliner", "fotografi", "kopi"],
+        "spending": ["mid", "high"],
+    },
+    "kuliner_cepat_saji": {
+        "budget_min_range": (2_000_000, 3_500_000),
+        "budget_max_range": (5_000_000, 8_000_000),
+        "age_min_range": (17, 19),
+        "age_max_range": (24, 28),
+        "interests": ["kuliner", "musik_indie", "kopi"],
+        "spending": ["low", "mid"],
+    },
+    "bakery_artisan": {
+        "budget_min_range": (4_000_000, 5_500_000),
+        "budget_max_range": (8_000_000, 12_000_000),
+        "age_min_range": (20, 24),
+        "age_max_range": (30, 38),
+        "interests": ["kuliner", "kopi", "fotografi"],
+        "spending": ["mid", "high"],
+    },
+    "restoran_lokal": {
+        "budget_min_range": (3_500_000, 5_000_000),
+        "budget_max_range": (7_000_000, 12_000_000),
+        "age_min_range": (18, 22),
+        "age_max_range": (28, 36),
+        "interests": ["kuliner", "kopi", "musik_indie"],
+        "spending": ["low", "mid", "high"],
+    },
+    "coworking_space": {
+        "budget_min_range": (4_500_000, 6_000_000),
+        "budget_max_range": (9_500_000, 13_000_000),
+        "age_min_range": (19, 22),
+        "age_max_range": (28, 35),
+        "interests": ["tekno_digital", "kopi", "musik_indie", "fotografi"],
+        "spending": ["mid", "high"],
+    },
+    "studio_foto": {
+        "budget_min_range": (2_500_000, 3_500_000),
+        "budget_max_range": (5_500_000, 7_500_000),
+        "age_min_range": (17, 19),
+        "age_max_range": (26, 30),
+        "interests": ["fotografi", "musik_indie", "streetwear", "skincare"],
+        "spending": ["low", "mid", "high"],
+    },
+    "gym_wellness": {
+        "budget_min_range": (5_000_000, 7_000_000),
+        "budget_max_range": (10_000_000, 14_000_000),
+        "age_min_range": (19, 23),
+        "age_max_range": (30, 38),
+        "interests": ["skincare", "tekno_digital", "kuliner"],
+        "spending": ["mid", "high"],
+    },
+    "komunitas_kreatif": {
+        "budget_min_range": (2_500_000, 4_000_000),
+        "budget_max_range": (5_500_000, 8_500_000),
+        "age_min_range": (17, 20),
+        "age_max_range": (27, 32),
+        "interests": ["musik_indie", "kopi", "fotografi", "streetwear"],
+        "spending": ["low", "mid", "high"],
+    },
+    "boardgame_lounge": {
+        "budget_min_range": (2_500_000, 3_500_000),
+        "budget_max_range": (5_500_000, 7_000_000),
+        "age_min_range": (17, 19),
+        "age_max_range": (25, 29),
+        "interests": ["kopi", "kuliner", "musik_indie"],
+        "spending": ["low", "mid"],
+    },
+    "streetwear": {
+        "budget_min_range": (4_500_000, 6_500_000),
+        "budget_max_range": (9_000_000, 14_000_000),
+        "age_min_range": (17, 19),
+        "age_max_range": (25, 30),
+        "interests": ["streetwear", "musik_indie", "fotografi", "kopi"],
+        "spending": ["mid", "high"],
+    },
+    "sepatu_lokal": {
+        "budget_min_range": (5_000_000, 6_500_000),
+        "budget_max_range": (10_000_000, 14_000_000),
+        "age_min_range": (18, 20),
+        "age_max_range": (26, 32),
+        "interests": ["streetwear", "musik_indie", "fotografi"],
+        "spending": ["mid", "high"],
+    },
+    "thrifting": {
+        "budget_min_range": (2_000_000, 3_000_000),
+        "budget_max_range": (4_500_000, 6_000_000),
+        "age_min_range": (17, 18),
+        "age_max_range": (24, 27),
+        "interests": ["streetwear", "musik_indie", "kopi"],
+        "spending": ["low", "mid"],
+    },
+    "busana_kasual": {
+        "budget_min_range": (4_000_000, 5_500_000),
+        "budget_max_range": (8_000_000, 12_000_000),
+        "age_min_range": (18, 22),
+        "age_max_range": (28, 36),
+        "interests": ["streetwear", "fotografi", "kuliner"],
+        "spending": ["mid", "high"],
+    },
+    "skincare_lokal": {
+        "budget_min_range": (5_000_000, 7_000_000),
+        "budget_max_range": (10_000_000, 15_000_000),
+        "age_min_range": (18, 20),
+        "age_max_range": (28, 34),
+        "interests": ["skincare", "fotografi", "musik_indie", "kopi"],
+        "spending": ["mid", "high"],
+    },
+    "bodycare": {
+        "budget_min_range": (3_500_000, 5_000_000),
+        "budget_max_range": (7_000_000, 10_000_000),
+        "age_min_range": (18, 20),
+        "age_max_range": (26, 32),
+        "interests": ["skincare", "streetwear", "fotografi"],
+        "spending": ["low", "mid"],
+    },
+    "perbankan_lokal": {
+        "budget_min_range": (8_000_000, 11_000_000),
+        "budget_max_range": (15_000_000, 22_000_000),
+        "age_min_range": (18, 21),
+        "age_max_range": (30, 38),
+        "interests": ["tekno_digital", "kuliner", "kopi"],
+        "spending": ["low", "mid", "high"],
+    },
+    "investasi_mikro": {
+        "budget_min_range": (7_000_000, 10_000_000),
+        "budget_max_range": (14_000_000, 20_000_000),
+        "age_min_range": (20, 23),
+        "age_max_range": (30, 38),
+        "interests": ["tekno_digital", "kopi", "musik_indie"],
+        "spending": ["mid", "high"],
+    },
+    "provider_data": {
+        "budget_min_range": (7_000_000, 11_000_000),
+        "budget_max_range": (14_000_000, 22_000_000),
+        "age_min_range": (17, 19),
+        "age_max_range": (26, 32),
+        "interests": ["tekno_digital", "musik_indie", "fotografi"],
+        "spending": ["low", "mid", "high"],
+    },
+    "wifi_komunitas": {
+        "budget_min_range": (5_000_000, 7_000_000),
+        "budget_max_range": (10_000_000, 14_000_000),
+        "age_min_range": (19, 21),
+        "age_max_range": (29, 36),
+        "interests": ["tekno_digital", "kopi", "musik_indie"],
+        "spending": ["mid", "high"],
+    },
+}
+
+DEFAULT_SUB_CATEGORY_PROFILE: dict[str, Any] = {
+    "budget_min_range": (3_000_000, 4_500_000),
+    "budget_max_range": (6_500_000, 10_000_000),
+    "age_min_range": (18, 21),
+    "age_max_range": (27, 34),
+    "interests": ["musik_indie", "kopi", "kuliner"],
+    "spending": ["low", "mid"],
 }
 
 AGE_BUCKET_RANGES: dict[str, tuple[int, int]] = {
@@ -122,10 +340,22 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return 2 * radius_km * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-def _make_cache_key(city: str, category: str, radius_meters: int) -> str:
-    city_slug = city.strip().lower().replace(" ", "_")
+def _canonical_category(category: str) -> str:
+    key = category.strip().lower()
+    return CANONICAL_CATEGORY_NAMES.get(key, category.strip() or "F&B")
+
+
+def _make_cache_key(
+    city: str,
+    lat: float,
+    lng: float,
+    category: str,
+    radius_meters: int,
+) -> str:
+    """Kunci geo_cache berbasis grid koordinat (~1,1 km) agar lokasi berbeda dalam 1 kota terpisah."""
+    city_slug = city.strip().lower().replace(" ", "_") or "unknown"
     cat_slug = category.strip().lower().replace(" ", "_")
-    return f"{city_slug}:{cat_slug}:{int(radius_meters)}"
+    return f"{city_slug}:{lat:.2f},{lng:.2f}:{cat_slug}:{int(radius_meters)}"
 
 
 def _parse_json_list(raw: Any) -> list[str]:
@@ -156,14 +386,337 @@ def _resolve_center_coords(
 ) -> tuple[float, float, str]:
     if venue_lat is not None and venue_lng is not None:
         return float(venue_lat), float(venue_lng), "event_coordinates"
-    fallback = CITY_CENTER_FALLBACK.get(city.strip().lower())
+
+    raw_city = city.strip().lower()
+    stripped_city = re.sub(r"^(?:kota|kabupaten|kab\.?)\s+", "", raw_city).strip()
+    fallback = CITY_CENTER_FALLBACK.get(raw_city) or CITY_CENTER_FALLBACK.get(stripped_city)
     if fallback:
         return fallback[0], fallback[1], "city_center_fallback"
-    return CITY_CENTER_FALLBACK["semarang"][0], CITY_CENTER_FALLBACK["semarang"][1], "default_semarang_fallback"
+    return (
+        CITY_CENTER_FALLBACK["semarang"][0],
+        CITY_CENTER_FALLBACK["semarang"][1],
+        "default_semarang_fallback",
+    )
 
 
 def _clean_brand_name(name: str) -> str:
     return name.replace("(Sintetis)", "").strip().lower()
+
+
+def _det_int(digest: bytes, offset: int, low: int, high: int, step: int = 1) -> int:
+    """Ambil bilangan bulat deterministik dalam rentang [low, high] dengan kelipatan step."""
+    if high <= low or step <= 0:
+        return low
+    raw = int.from_bytes(digest[offset : offset + 2], "big")
+    steps = ((high - low) // step) + 1
+    return low + (raw % steps) * step
+
+
+# ---------------------------------------------------------------------
+# Pemetaan Titik OpenStreetMap -> Record Tabel `public.brands`
+# ---------------------------------------------------------------------
+def _extract_osm_point(
+    element: dict[str, Any],
+    default_category: str = "F&B",
+    source: str = "openstreetmap_overpass",
+) -> dict[str, Any] | None:
+    lat = element.get("lat")
+    lng = element.get("lon")
+    if lat is None or lng is None:
+        center = element.get("center") or {}
+        lat = center.get("lat")
+        lng = center.get("lon")
+    if lat is None or lng is None:
+        return None
+
+    lat_f = float(lat)
+    lng_f = float(lng)
+    if not (-90.0 <= lat_f <= 90.0 and -180.0 <= lng_f <= 180.0):
+        return None
+
+    osm_type = str(element.get("type") or "node").strip().lower()
+    raw_id = str(element.get("id") or "").strip()
+    tags = element.get("tags") or {}
+    raw_name = str(tags.get("name") or "").strip()
+    if len(raw_name) > 120:
+        raw_name = raw_name[:120].strip()
+
+    tag_val = str(
+        tags.get("amenity")
+        or tags.get("shop")
+        or tags.get("office")
+        or tags.get("craft")
+        or tags.get("leisure")
+        or "poi"
+    ).strip().lower()
+
+    return {
+        "osm_id": f"{osm_type}/{raw_id}",
+        "osm_type": osm_type,
+        "osm_num": raw_id,
+        "name": raw_name or "(Tanpa Nama OSM)",
+        "lat": lat_f,
+        "lng": lng_f,
+        "tag": tag_val,
+        "category": _canonical_category(default_category),
+        "source": source,
+    }
+
+
+NON_SPONSOR_KEYWORDS = (
+    "unit pelayanan", "balai pertemuan", "balai warga", "balai rw", "balai rt",
+    "gedung serbaguna", "kantor ", "dinas ", "kelurahan", "kecamatan",
+    "pos yandu", "posyandu", "puskesmas", "masjid", "mushola", "gereja",
+    "toko terigu", "bahan kue", "tenongan", "mural",
+)
+
+
+def _is_real_osm_point(point: dict[str, Any]) -> bool:
+    """Saring keluar titik tanpa nama dan data seed sintetis dari seed_brands.py."""
+    name = str(point.get("name") or "").strip()
+    if len(name) < 2 or name == "(Tanpa Nama OSM)" or "(sintetis)" in name.lower():
+        return False
+    low_name = name.lower()
+    if any(kw in low_name for kw in NON_SPONSOR_KEYWORDS):
+        return False
+    osm_num = str(point.get("osm_num") or "")
+    if not osm_num or not osm_num.isdigit():
+        return False
+    if point.get("source") != "openstreetmap_overpass":
+        return False
+    # Abaikan ID dummy seed_brands.py (900001..900099)
+    if point.get("osm_type") == "node" and 900000 <= int(osm_num) <= 900099:
+        return False
+    return True
+
+
+def _infer_sub_category(category: str, tag: str, name: str) -> str:
+    cat_low = category.strip().lower()
+    tag_low = tag.strip().lower()
+    name_low = name.strip().lower()
+
+    if cat_low == "f&b":
+        if any(
+            kw in name_low
+            for kw in ("kucingan", "angkringan", "warung makan", "soto", "bakso", "mie ayam")
+        ):
+            return "restoran_lokal"
+        if tag_low in ("ice_cream", "confectionery") or any(
+            kw in name_low for kw in ("gelato", "es krim", "ice cream", "dessert")
+        ):
+            return "dessert_kafe"
+        if tag_low in ("bakery", "pastry") or any(
+            kw in name_low for kw in ("bakery", "roti", "pastry", "cake")
+        ):
+            return "bakery_artisan"
+        if tag_low in ("beverages", "juice") or any(
+            kw in name_low for kw in ("boba", "es teh", "teh ", "tea ", "jus ", "juice", "susu ")
+        ):
+            return "minuman_kekinian"
+        if tag_low in ("cafe", "coffee") or any(
+            kw in name_low for kw in ("kopi", "coffee", "espresso", "roastery", "kafe", "cafe")
+        ):
+            return "kedai_kopi"
+        if tag_low == "fast_food":
+            return "kuliner_cepat_saji"
+        return "restoran_lokal"
+
+    if cat_low == "gaya hidup":
+        if tag_low == "coworking" or "coworking" in name_low or "working space" in name_low:
+            return "coworking_space"
+        if tag_low == "photographer" or "foto" in name_low or "photo" in name_low:
+            return "studio_foto"
+        if tag_low in ("fitness_centre", "sports_centre") or any(
+            kw in name_low for kw in ("gym", "fitness", "pilates", "yoga")
+        ):
+            return "gym_wellness"
+        if "board" in name_low or "game" in name_low:
+            return "boardgame_lounge"
+        return "komunitas_kreatif"
+
+    if cat_low == "fesyen":
+        if tag_low == "shoes" or "sepatu" in name_low or "shoes" in name_low:
+            return "sepatu_lokal"
+        if tag_low in ("second_hand", "charity") or "thrift" in name_low or "preloved" in name_low:
+            return "thrifting"
+        if any(kw in name_low for kw in ("streetwear", "distro", "apparel", "denim")):
+            return "streetwear"
+        return "busana_kasual"
+
+    if cat_low == "skincare":
+        if tag_low in ("chemist", "perfumery") or any(
+            kw in name_low for kw in ("parfum", "perfume", "bodycare", "body ")
+        ):
+            return "bodycare"
+        return "skincare_lokal"
+
+    if cat_low == "fintech":
+        if tag_low in ("financial", "insurance", "investment"):
+            return "investasi_mikro"
+        return "perbankan_lokal"
+
+    if cat_low == "telekomunikasi":
+        if tag_low == "telecommunication" and any(
+            kw in name_low for kw in ("fiber", "wifi", "internet", "net")
+        ):
+            return "wifi_komunitas"
+        return "provider_data"
+
+    return "komunitas_kreatif"
+
+
+def _osm_tag_priority(category: str, tag: str) -> int:
+    """Prioritaskan entitas usaha nyata (mis. bank dibanding ATM pada Fintech)."""
+    cat_low = category.strip().lower()
+    tag_low = tag.strip().lower()
+    if cat_low == "fintech":
+        if tag_low == "bank":
+            return 0
+        if tag_low == "financial":
+            return 1
+        return 2
+    if cat_low == "f&b":
+        if tag_low in ("cafe", "coffee", "bakery", "ice_cream"):
+            return 0
+        if tag_low == "fast_food":
+            return 1
+        return 2
+    return 0
+
+
+def _build_osm_brand_record(
+    point: dict[str, Any], city: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Konversi 1 titik OSM menjadi (record ketat public.brands, metadata tambahan API)."""
+    osm_type = str(point["osm_type"])
+    osm_num = str(point["osm_num"])
+    type_char = {"node": "N", "way": "W", "relation": "R"}.get(osm_type, "X")
+    brand_code = f"OSM-{type_char}{osm_num}"
+    sandbox_email = f"osm-{type_char.lower()}{osm_num}@sponsy-sandbox.local"
+
+    category = _canonical_category(str(point.get("category") or "F&B"))
+    name = str(point["name"]).strip()
+    tag = str(point.get("tag") or "poi")
+    sub_category = _infer_sub_category(category, tag, name)
+
+    profile = SUB_CATEGORY_PROFILES.get(sub_category, DEFAULT_SUB_CATEGORY_PROFILE)
+    digest = hashlib.sha256(brand_code.encode("utf-8")).digest()
+
+    b_min_lo, b_min_hi = profile["budget_min_range"]
+    b_max_lo, b_max_hi = profile["budget_max_range"]
+    budget_min = max(500_000, _det_int(digest, 0, b_min_lo, b_min_hi, step=500_000))
+    budget_max = max(budget_min, _det_int(digest, 2, b_max_lo, b_max_hi, step=500_000))
+
+    a_min_lo, a_min_hi = profile["age_min_range"]
+    a_max_lo, a_max_hi = profile["age_max_range"]
+    target_age_min = max(0, _det_int(digest, 4, a_min_lo, a_min_hi, step=1))
+    target_age_max = min(
+        100, max(target_age_min, _det_int(digest, 6, a_max_lo, a_max_hi, step=1))
+    )
+
+    interest_pool = list(profile["interests"])
+    target_interests = interest_pool[:3] if len(interest_pool) >= 3 else interest_pool
+
+    spending_pool = list(profile["spending"])
+    if len(spending_pool) == 3 and (digest[8] % 3 == 0):
+        target_spending_tiers = ["low", "mid", "high"]
+    elif len(spending_pool) >= 2:
+        start = digest[8] % (len(spending_pool) - 1)
+        target_spending_tiers = spending_pool[start : start + 2]
+    else:
+        target_spending_tiers = spending_pool
+
+    # Record ketat: HANYA 15 kolom resmi public.brands (02_brands.sql) agar bebas PGRST204
+    db_record = {
+        "brand_code": brand_code,
+        "name": name,
+        "category": category,
+        "sub_category": sub_category,
+        "city": city.strip() or "Semarang",
+        "lat": float(point["lat"]),
+        "lng": float(point["lng"]),
+        "budget_min": int(budget_min),
+        "budget_max": int(budget_max),
+        "target_age_min": int(target_age_min),
+        "target_age_max": int(target_age_max),
+        "target_interests": list(target_interests),
+        "target_spending_tiers": list(target_spending_tiers),
+        "sandbox_email": sandbox_email,
+        "is_synthetic": True,
+    }
+    meta = {
+        "osm_id": point["osm_id"],
+        "osm_tag": tag,
+        "data_origin": "openstreetmap_overpass_simulated_b2b",
+    }
+    return db_record, meta
+
+
+def _prepare_osm_brands(
+    osm_points: list[dict[str, Any]],
+    city: str,
+    center_lat: float,
+    center_lng: float,
+    radius_meters: int,
+    per_category_cap: int = MAX_OSM_PER_CATEGORY,
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Filter, deduplikasi, dan ambil maksimal N tempat OSM bernama terdekat per kategori."""
+    radius_km = float(radius_meters) / 1000.0
+    by_cat: dict[str, list[tuple[int, float, dict[str, Any]]]] = defaultdict(list)
+    seen_name_loc: set[tuple[str, float, float]] = set()
+
+    for pt in osm_points:
+        if not _is_real_osm_point(pt):
+            continue
+        dist_km = haversine_km(center_lat, center_lng, float(pt["lat"]), float(pt["lng"]))
+        if dist_km > radius_km:
+            continue
+        dedup_key = (
+            re.sub(r"\s+", " ", pt["name"].strip().lower()),
+            round(float(pt["lat"]), 3),
+            round(float(pt["lng"]), 3),
+        )
+        if dedup_key in seen_name_loc:
+            continue
+        seen_name_loc.add(dedup_key)
+
+        cat = _canonical_category(str(pt.get("category") or "F&B"))
+        priority = _osm_tag_priority(cat, str(pt.get("tag") or ""))
+        by_cat[cat].append((priority, dist_km, pt))
+
+    db_records: list[dict[str, Any]] = []
+    meta_by_code: dict[str, dict[str, Any]] = {}
+    for cat in sorted(by_cat.keys()):
+        items = sorted(by_cat[cat], key=lambda t: (t[0], t[1], str(t[2]["osm_id"])))
+        for _, _, pt in items[:per_category_cap]:
+            record, meta = _build_osm_brand_record(pt, city)
+            db_records.append(record)
+            meta_by_code[record["brand_code"]] = meta
+
+    return db_records, meta_by_code
+
+
+def _upsert_osm_brands_to_db(db_records: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
+    """Upsert tempat OSM ke tabel public.brands & kembalikan baris lengkap ber-UUID dari Supabase."""
+    if not db_records:
+        return None
+    try:
+        rows = _supabase_request(
+            "POST",
+            "brands",
+            payload=db_records,
+            params={"on_conflict": "brand_code"},
+            prefer="resolution=merge-duplicates,return=representation",
+        )
+        if isinstance(rows, list) and rows and all(r.get("id") for r in rows):
+            return rows
+    except SupabaseError as exc:
+        print(
+            f"[brand_tool] Peringatan: upsert OSM ke tabel brands gagal ({exc.message}); "
+            "fallback ke tabel brands yang tersedia.",
+            file=sys.stderr,
+        )
+    return None
 
 
 # ---------------------------------------------------------------------
@@ -187,11 +740,6 @@ def _load_local_geo_cache_fallback(
 ) -> dict[str, Any] | None:
     from seeds.seed_brands import GEO_CACHE_ENTRIES
 
-    target_key = _make_cache_key(city, category, radius_meters)
-    for entry in GEO_CACHE_ENTRIES:
-        if entry["cache_key"] == target_key:
-            return dict(entry)
-
     cat_slug = category.strip().lower().replace(" ", "_")
     same_city_cat = [
         entry
@@ -208,7 +756,9 @@ def _load_local_geo_cache_fallback(
     return None
 
 
-def _fetch_brands_from_db(allow_local_fallback: bool = True) -> tuple[list[dict[str, Any]], str]:
+def _fetch_brands_from_db(
+    allow_local_fallback: bool = True,
+) -> tuple[list[dict[str, Any]], str]:
     try:
         rows = (
             _supabase_request(
@@ -229,20 +779,36 @@ def _fetch_brands_from_db(allow_local_fallback: bool = True) -> tuple[list[dict[
     return [], "supabase_brands_empty"
 
 
-def _read_geo_cache_from_db(
-    city: str, category: str, radius_meters: int
-) -> dict[str, Any] | None:
-    cache_key = _make_cache_key(city, category, radius_meters)
+def _read_exact_live_geo_cache(cache_key: str) -> dict[str, Any] | None:
+    """Ambil snapshot geo_cache yang persis cocok koordinatnya & berasal dari Overpass live."""
     try:
-        exact_rows = (
+        rows = (
             _supabase_request(
                 "GET",
                 "geo_cache",
                 params={
                     "cache_key": f"eq.{cache_key}",
+                    "source": "eq.openstreetmap_overpass",
                     "select": "*",
                     "limit": "1",
                 },
+            )
+            or []
+        )
+        return rows[0] if rows else None
+    except SupabaseError:
+        return None
+
+
+def _read_fallback_geo_cache_from_db(
+    cache_key: str, city: str, category: str, radius_meters: int
+) -> dict[str, Any] | None:
+    try:
+        exact_rows = (
+            _supabase_request(
+                "GET",
+                "geo_cache",
+                params={"cache_key": f"eq.{cache_key}", "select": "*", "limit": "1"},
             )
             or []
         )
@@ -266,7 +832,10 @@ def _read_geo_cache_from_db(
         if near_rows:
             return min(
                 near_rows,
-                key=lambda r: abs(int(r.get("radius_meters") or 0) - int(radius_meters)),
+                key=lambda r: (
+                    0 if r.get("source") == "openstreetmap_overpass" else 1,
+                    abs(int(r.get("radius_meters") or 0) - int(radius_meters)),
+                ),
             )
     except SupabaseError:
         return None
@@ -284,7 +853,7 @@ def _save_geo_cache_to_db(
     """Simpan snapshot hasil Overpass API ke geo_cache secara best-effort."""
     payload = {
         "cache_key": cache_key,
-        "city": city,
+        "city": city.strip() or "Semarang",
         "radius_meters": int(radius_meters),
         "category_tag": category_tag,
         "places_json": places_json,
@@ -299,16 +868,17 @@ def _save_geo_cache_to_db(
             prefer="resolution=merge-duplicates,return=minimal",
         )
     except SupabaseError:
-        # Tidak menghentikan pencarian bila tabel/constraint geo_cache belum siap
         pass
 
 
 def _query_overpass_api(
     lat: float, lng: float, radius_meters: int, category: str
 ) -> dict[str, Any] | None:
-    """Panggil OpenStreetMap Overpass API untuk memverifikasi titik usaha di sekitar venue."""
+    """Panggil OpenStreetMap Overpass API untuk menarik tempat bernama di sekitar venue."""
     cat_key = category.strip().lower()
-    selectors = CATEGORY_TO_OSM_FILTERS.get(cat_key, ['nwr["amenity"="cafe"]'])
+    selectors = CATEGORY_TO_OSM_FILTERS.get(
+        cat_key, ['nwr["amenity"~"cafe|restaurant"]["name"]']
+    )
     selector_block = "\n".join(
         f"  {sel}(around:{int(radius_meters)},{lat:.6f},{lng:.6f});"
         for sel in selectors
@@ -316,51 +886,32 @@ def _query_overpass_api(
     ql = (
         f"[out:json][timeout:{OVERPASS_TIMEOUT_SEC}];\n"
         f"(\n{selector_block}\n);\n"
-        f"out center tags 30;"
+        f"out center tags {OVERPASS_ELEMENT_LIMIT};"
     )
     body = parse.urlencode({"data": ql}).encode("utf-8")
-    req = request.Request(
-        OVERPASS_API_URL,
-        data=body,
-        headers={
-            "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
-            "User-Agent": "Sponsy-TechLeague2026/1.0 (hackathon-demo)",
-        },
-        method="POST",
-    )
-    try:
-        with request.urlopen(req, timeout=OVERPASS_TIMEOUT_SEC + 2) as resp:
-            raw = resp.read().decode("utf-8")
-            parsed = json.loads(raw)
-            if isinstance(parsed, dict) and isinstance(parsed.get("elements"), list):
-                return {"elements": parsed["elements"]}
-    except (error.HTTPError, error.URLError, TimeoutError, OSError, json.JSONDecodeError):
-        return None
+    urls = [OVERPASS_API_URL]
+    if OVERPASS_FALLBACK_URL and OVERPASS_FALLBACK_URL != OVERPASS_API_URL:
+        urls.append(OVERPASS_FALLBACK_URL)
+
+    for url in urls:
+        req = request.Request(
+            url,
+            data=body,
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+                "User-Agent": "Sponsy-TechLeague2026/1.0 (hackathon-demo)",
+            },
+            method="POST",
+        )
+        try:
+            with request.urlopen(req, timeout=OVERPASS_TIMEOUT_SEC + 4) as resp:
+                raw = resp.read().decode("utf-8")
+                parsed = json.loads(raw)
+                if isinstance(parsed, dict) and isinstance(parsed.get("elements"), list):
+                    return {"elements": parsed["elements"]}
+        except (error.HTTPError, error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+            continue
     return None
-
-
-def _extract_osm_point(element: dict[str, Any]) -> dict[str, Any] | None:
-    lat = element.get("lat")
-    lng = element.get("lon")
-    if lat is None or lng is None:
-        center = element.get("center") or {}
-        lat = center.get("lat")
-        lng = center.get("lon")
-    if lat is None or lng is None:
-        return None
-    tags = element.get("tags") or {}
-    return {
-        "osm_id": f"{element.get('type', 'node')}/{element.get('id', '')}",
-        "name": tags.get("name") or "(Tanpa Nama OSM)",
-        "lat": float(lat),
-        "lng": float(lng),
-        "tag": tags.get("amenity")
-        or tags.get("shop")
-        or tags.get("office")
-        or tags.get("craft")
-        or tags.get("leisure")
-        or "poi",
-    }
 
 
 def _fetch_geo_places(
@@ -371,26 +922,29 @@ def _fetch_geo_places(
     categories: list[str],
     prefer_cache: bool = True,
 ) -> tuple[list[dict[str, Any]], str, list[str]]:
-    """Ambil titik referensi lokasi via cache-first atau live Overpass + fallback berlapis."""
-    target_cats = categories or ["F&B"]
+    """Ambil titik lokasi OSM (cache koordinat eksak -> live Overpass -> fallback berlapis)."""
+    target_cats = [_canonical_category(c) for c in (categories or ["F&B"]) if c and c.strip()]
+    if not target_cats:
+        target_cats = ["F&B"]
+
     dedup_elements: dict[str, dict[str, Any]] = {}
     sources_used: list[str] = []
     cache_keys: list[str] = []
 
     for cat in target_cats:
-        cache_key = _make_cache_key(city, cat, radius_meters)
+        cache_key = _make_cache_key(city, lat, lng, cat, radius_meters)
         cat_slug = cat.strip().lower().replace(" ", "_")
         cache_keys.append(cache_key)
         entry: dict[str, Any] | None = None
 
-        # 1. Mode hemat rate-limit: cek Supabase geo_cache terlebih dahulu
+        # 1. Cache-first HANYA untuk snapshot Overpass live dengan koordinat eksak
         if prefer_cache:
-            db_cached = _read_geo_cache_from_db(city, cat, radius_meters)
-            if db_cached and isinstance(db_cached.get("places_json"), dict):
-                entry = db_cached
-                sources_used.append(str(db_cached.get("source") or "geo_cache_db"))
+            db_live_cached = _read_exact_live_geo_cache(cache_key)
+            if db_live_cached and isinstance(db_live_cached.get("places_json"), dict):
+                entry = db_live_cached
+                sources_used.append("openstreetmap_overpass")
 
-        # 2. Jika belum ada di cache (atau prefer_cache=False), panggil Overpass API live
+        # 2. Panggil OpenStreetMap Overpass API live
         if entry is None:
             live = _query_overpass_api(lat, lng, radius_meters, cat)
             if live and live.get("elements"):
@@ -405,9 +959,11 @@ def _fetch_geo_places(
                 entry = {"places_json": live, "source": "openstreetmap_overpass"}
                 sources_used.append("openstreetmap_overpass")
 
-        # 3. Fallback ke Supabase geo_cache bila Overpass gagal/timeout
+        # 3. Fallback ke geo_cache Supabase (bila Overpass gagal/timeout/kosong)
         if entry is None:
-            db_cached = _read_geo_cache_from_db(city, cat, radius_meters)
+            db_cached = _read_fallback_geo_cache_from_db(
+                cache_key, city, cat, radius_meters
+            )
             if db_cached and isinstance(db_cached.get("places_json"), dict):
                 entry = db_cached
                 sources_used.append(str(db_cached.get("source") or "local_cache_fallback"))
@@ -420,10 +976,11 @@ def _fetch_geo_places(
                 sources_used.append("local_seed_cache_fallback")
 
         if entry:
+            entry_source = str(entry.get("source") or "local_cache_fallback")
             raw_elements = (entry.get("places_json") or {}).get("elements") or []
             for el in raw_elements:
-                point = _extract_osm_point(el)
-                if point:
+                point = _extract_osm_point(el, default_category=cat, source=entry_source)
+                if point and point["osm_id"] not in dedup_elements:
                     dedup_elements[point["osm_id"]] = point
 
     if not sources_used:
@@ -556,7 +1113,7 @@ def calculate_fit_score(
 
 
 # ---------------------------------------------------------------------
-# Deteksi Konflik Eksklusivitas (sub_category kembar)
+# Deteksi Konflik Eksklusivitas & Seleksi Kuota Adil per Kategori
 # ---------------------------------------------------------------------
 def detect_conflict_groups(
     candidate_brands: list[dict[str, Any]],
@@ -614,6 +1171,49 @@ def detect_conflict_groups(
     return conflict_groups
 
 
+def _select_candidates_balanced(
+    scored_candidates: list[dict[str, Any]],
+    target_categories: list[str],
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Pastikan semua kategori target kebagian slot saat limit dipotong."""
+    clean_order = list(
+        dict.fromkeys(c.strip().lower() for c in target_categories if c and c.strip())
+    )
+    if len(scored_candidates) <= limit or len(clean_order) <= 1:
+        return scored_candidates[:limit]
+
+    by_cat: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for cand in scored_candidates:
+        by_cat[str(cand.get("category") or "").strip().lower()].append(cand)
+
+    quota = max(1, limit // len(clean_order))
+    picked: list[dict[str, Any]] = []
+    picked_ids: set[str] = set()
+
+    for cat in clean_order:
+        for cand in by_cat.get(cat, [])[:quota]:
+            if len(picked) >= limit:
+                break
+            cid = str(cand["id"])
+            if cid not in picked_ids:
+                picked.append(cand)
+                picked_ids.add(cid)
+
+    for cand in scored_candidates:
+        if len(picked) >= limit:
+            break
+        cid = str(cand["id"])
+        if cid not in picked_ids:
+            picked.append(cand)
+            picked_ids.add(cid)
+
+    picked.sort(
+        key=lambda b: (-float(b["fit_score"]), float(b["distance_km"]), str(b["brand_code"]))
+    )
+    return picked
+
+
 # ---------------------------------------------------------------------
 # Tool 3: search_brand_directory
 # ---------------------------------------------------------------------
@@ -630,17 +1230,18 @@ def search_brand_directory(
     min_candidates: int = 5,
     limit: int = 15,
     allow_local_fallback: bool = True,
+    persist_osm_to_db: bool = True,
 ) -> dict[str, Any]:
-    """Cari, beri skor fit_score, dan deteksi konflik eksklusivitas kandidat merek."""
+    """Cari tempat OSM asli (upsert ke Supabase brands) dengan fallback aman ke tabel brands."""
     center_lat, center_lng, coord_source = _resolve_center_coords(
         city, venue_lat, venue_lng
     )
-    clean_cats = [c.strip() for c in (categories or []) if c and c.strip()]
+    clean_cats = list(
+        dict.fromkeys(_canonical_category(c) for c in (categories or []) if c and c.strip())
+    )
     cat_set_lower = {c.lower() for c in clean_cats}
 
-    brands, brands_source = _fetch_brands_from_db(
-        allow_local_fallback=allow_local_fallback
-    )
+    # 1. Tarik titik tempat dari OpenStreetMap Overpass API / geo_cache koordinat eksak
     osm_points, geo_source, geo_cache_keys = _fetch_geo_places(
         city=city,
         lat=center_lat,
@@ -649,6 +1250,82 @@ def search_brand_directory(
         categories=clean_cats,
         prefer_cache=prefer_cache,
     )
+    osm_db_records, osm_meta_by_code = _prepare_osm_brands(
+        osm_points=osm_points,
+        city=city,
+        center_lat=center_lat,
+        center_lng=center_lng,
+        radius_meters=radius_meters,
+        per_category_cap=MAX_OSM_PER_CATEGORY,
+    )
+
+    # Bila kategori dilonggarkan (replan terakhir) & kandidat OSM masih kurang, cek kategori lain
+    if not strict_category and len(osm_db_records) < max(min_candidates, limit):
+        already = {c.lower() for c in clean_cats}
+        extra_cats = [c for c in STANDARD_CATEGORY_ORDER if c.lower() not in already]
+        for extra_cat in extra_cats:
+            if len(osm_db_records) >= max(min_candidates, limit):
+                break
+            extra_pts, extra_src, extra_keys = _fetch_geo_places(
+                city=city,
+                lat=center_lat,
+                lng=center_lng,
+                radius_meters=radius_meters,
+                categories=[extra_cat],
+                prefer_cache=prefer_cache,
+            )
+            geo_cache_keys.extend(extra_keys)
+            if extra_src not in geo_source:
+                geo_source = (
+                    f"{geo_source}+{extra_src}"
+                    if geo_source and geo_source != "brand_directory_only"
+                    else extra_src
+                )
+            osm_points.extend(extra_pts)
+            extra_recs, extra_meta = _prepare_osm_brands(
+                osm_points=extra_pts,
+                city=city,
+                center_lat=center_lat,
+                center_lng=center_lng,
+                radius_meters=radius_meters,
+                per_category_cap=MAX_OSM_PER_CATEGORY,
+            )
+            existing_codes = {r["brand_code"] for r in osm_db_records}
+            for rec in extra_recs:
+                if rec["brand_code"] not in existing_codes:
+                    osm_db_records.append(rec)
+                    osm_meta_by_code[rec["brand_code"]] = extra_meta[rec["brand_code"]]
+                    existing_codes.add(rec["brand_code"])
+
+    # 2. Opsi B: utamakan tempat asli OSM (di-upsert ke `brands` agar UUID & FK aman)
+    brands: list[dict[str, Any]] = []
+    brands_source = "supabase_brands_empty"
+    using_live_osm_brands = False
+
+    if osm_db_records:
+        if persist_osm_to_db:
+            upserted = _upsert_osm_brands_to_db(osm_db_records)
+            if upserted:
+                brands = upserted
+                brands_source = "supabase_brands"
+                using_live_osm_brands = True
+        else:
+            # Mode pratinjau CLI (--test tanpa --sync-db): jangan ubah Supabase
+            brands = [
+                {
+                    **rec,
+                    "id": str(uuid.uuid5(uuid.NAMESPACE_DNS, f"sponsy.{rec['brand_code']}")),
+                }
+                for rec in osm_db_records
+            ]
+            brands_source = "osm_preview_no_db"
+            using_live_osm_brands = True
+
+    # 3. Fallback ke isi tabel `brands` Supabase (bila Overpass mati/kosong atau upsert gagal)
+    if not brands:
+        brands, brands_source = _fetch_brands_from_db(
+            allow_local_fallback=allow_local_fallback
+        )
 
     radius_km = float(radius_meters) / 1000.0
     scored_candidates: list[dict[str, Any]] = []
@@ -680,17 +1357,32 @@ def search_brand_directory(
             budget_min, budget_max, valuation_result
         )
 
-        clean_name = _clean_brand_name(str(row.get("name") or ""))
-        osm_verified = any(
-            (clean_name and clean_name in p["name"].lower())
-            or haversine_km(float(b_lat), float(b_lng), p["lat"], p["lng"]) <= 0.3
-            for p in osm_points
-        )
+        brand_code = str(row.get("brand_code") or "")
+        meta = osm_meta_by_code.get(brand_code)
+        if using_live_osm_brands and meta:
+            osm_verified = True
+            data_origin = meta["data_origin"]
+            osm_id = meta["osm_id"]
+            osm_tag = meta["osm_tag"]
+        else:
+            clean_name = _clean_brand_name(str(row.get("name") or ""))
+            osm_verified = any(
+                (clean_name and clean_name in p["name"].lower())
+                or haversine_km(float(b_lat), float(b_lng), p["lat"], p["lng"]) <= 0.3
+                for p in osm_points
+            )
+            data_origin = (
+                "osm_cached_brand_fallback"
+                if brand_code.startswith("OSM-")
+                else "seed_synthetic_fallback"
+            )
+            osm_id = None
+            osm_tag = None
 
         scored_candidates.append(
             {
                 "id": str(row.get("id")),
-                "brand_code": str(row.get("brand_code")),
+                "brand_code": brand_code,
                 "name": str(row.get("name")),
                 "category": b_cat,
                 "sub_category": str(row.get("sub_category") or ""),
@@ -708,6 +1400,9 @@ def search_brand_directory(
                 "target_spending_tiers": _parse_json_list(row.get("target_spending_tiers")),
                 "sandbox_email": str(row.get("sandbox_email") or ""),
                 "is_synthetic": bool(row.get("is_synthetic", True)),
+                "data_origin": data_origin,
+                "osm_id": osm_id,
+                "osm_tag": osm_tag,
                 "fit_score": fit_score,
                 "score_breakdown": breakdown,
                 "osm_verified": osm_verified,
@@ -717,11 +1412,24 @@ def search_brand_directory(
     scored_candidates.sort(
         key=lambda b: (-float(b["fit_score"]), float(b["distance_km"]), str(b["brand_code"]))
     )
-    selected = scored_candidates[:limit]
+    selected = _select_candidates_balanced(scored_candidates, clean_cats, limit)
     conflict_groups = detect_conflict_groups(selected)
 
     needs_replan = len(selected) < min_candidates and radius_meters < 25000
     suggested_radius = min(25000, radius_meters * 2) if needs_replan else radius_meters
+
+    named_osm_sample = [pt for pt in osm_points if _is_real_osm_point(pt)]
+    sample_out = [
+        {
+            "osm_id": p["osm_id"],
+            "name": p["name"],
+            "lat": p["lat"],
+            "lng": p["lng"],
+            "tag": p["tag"],
+            "category": p["category"],
+        }
+        for p in (named_osm_sample or osm_points)[:10]
+    ]
 
     return {
         "city": city,
@@ -730,9 +1438,9 @@ def search_brand_directory(
         "categories": clean_cats,
         "brands_source": brands_source,
         "geo_source": geo_source,
-        "geo_cache_keys": geo_cache_keys,
-        "osm_places_count": len(osm_points),
-        "osm_places_sample": osm_points[:10],
+        "geo_cache_keys": list(dict.fromkeys(geo_cache_keys)),
+        "osm_places_count": len(named_osm_sample) if using_live_osm_brands else len(osm_points),
+        "osm_places_sample": sample_out,
         "total_matched": len(selected),
         "total_available_in_radius": len(scored_candidates),
         "needs_replan": needs_replan,
@@ -786,7 +1494,7 @@ def get_brand_matches(
     ),
     prefer_cache: bool = Query(
         default=True,
-        description="Prioritaskan geo_cache sebelum memanggil Overpass API live.",
+        description="Prioritaskan geo_cache koordinat eksak sebelum memanggil Overpass API live.",
     ),
     strict_category: bool = Query(
         default=True,
@@ -811,12 +1519,31 @@ def get_brand_matches(
         else (saved_radius if saved_radius > 0 else (10000 if replan_count > 0 else 5000))
     )
 
+    event: dict[str, Any] | None = None
+    try:
+        event = _fetch_event(event_id)
+    except SupabaseError:
+        event = None
+
     saved_candidates = run.get("candidate_brands")
     saved_conflicts = run.get("conflict_groups") or []
     if not refresh and isinstance(saved_candidates, list) and saved_candidates:
+        city = str((event or {}).get("city") or "Semarang")
+        center_lat, center_lng, coord_source = _resolve_center_coords(
+            city=city,
+            venue_lat=(event or {}).get("venue_lat"),
+            venue_lng=(event or {}).get("venue_lng"),
+        )
         return {
             "run_id": valid_run_id,
             "event_id": event_id,
+            "city": city,
+            "venue_name": (event or {}).get("venue_name"),
+            "center_coords": {
+                "lat": center_lat,
+                "lng": center_lng,
+                "source": coord_source,
+            },
             "status": run.get("status"),
             "replan_count": replan_count,
             "radius_meters": effective_radius,
@@ -827,14 +1554,10 @@ def get_brand_matches(
             "conflict_groups": saved_conflicts,
         }
 
-    try:
-        event = _fetch_event(event_id)
-    except SupabaseError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
-
     if not event:
         raise HTTPException(
-            status_code=404, detail=f"Acara {event_id} untuk run {valid_run_id} tidak ditemukan."
+            status_code=404,
+            detail=f"Acara {event_id} untuk run {valid_run_id} tidak ditemukan.",
         )
 
     audience_summary = run.get("audience_summary")
@@ -856,11 +1579,13 @@ def get_brand_matches(
         prefer_cache=prefer_cache,
         limit=limit,
         allow_local_fallback=True,
+        persist_osm_to_db=True,
     )
 
     return {
         "run_id": valid_run_id,
         "event_id": event_id,
+        "venue_name": event.get("venue_name"),
         "status": run.get("status"),
         "replan_count": replan_count,
         "source": "live_computed",
@@ -869,9 +1594,17 @@ def get_brand_matches(
 
 
 # ---------------------------------------------------------------------
-# Uji Mandiri CLI (sebelum agent_runs tersedia)
+# Uji Mandiri CLI
 # ---------------------------------------------------------------------
-def _run_cli_test(radius_meters: int, categories: list[str], live_overpass: bool) -> None:
+def _run_cli_test(
+    city: str,
+    radius_meters: int,
+    categories: list[str],
+    live_overpass: bool,
+    venue_lat: float | None,
+    venue_lng: float | None,
+    sync_db: bool,
+) -> None:
     sample_audience_summary = {
         "total_attendees": 1500,
         "age_distribution": {"17-20": 0.25, "21-25": 0.55, "26-35": 0.20},
@@ -910,32 +1643,34 @@ def _run_cli_test(radius_meters: int, categories: list[str], live_overpass: bool
     }
 
     res = search_brand_directory(
-        city="Semarang",
+        city=city,
         categories=categories,
         radius_meters=radius_meters,
-        venue_lat=-6.9932,
-        venue_lng=110.4203,
+        venue_lat=venue_lat,
+        venue_lng=venue_lng,
         audience_summary=sample_audience_summary,
         valuation_result=sample_valuation,
         prefer_cache=not live_overpass,
         limit=15,
+        persist_osm_to_db=sync_db,
     )
 
-    print(f"Sumber merek    : {res['brands_source']}")
+    print(f"Kota / Pusat    : {res['city']} -> {res['center_coords']}")
+    print(f"Sumber merek    : {res['brands_source']} (sync_db={sync_db})")
     print(f"Sumber geo/OSM  : {res['geo_source']} (key: {res['geo_cache_keys']})")
-    print(f"Titik OSM       : {res['osm_places_count']} titik")
+    print(f"Titik OSM       : {res['osm_places_count']} titik bernama")
     print(f"Radius / Kat    : {res['radius_meters']} m | {res['categories']}")
     print(
         f"Cocok / Total   : {res['total_matched']} / {res['total_available_in_radius']} "
         f"| needs_replan={res['needs_replan']} (saran radius={res['suggested_radius_meters']} m)"
     )
     print("\nTop Kandidat:")
-    for b in res["candidate_brands"][:6]:
+    for b in res["candidate_brands"][:10]:
         flag = f" [KONFLIK: {','.join(b['conflict_with_codes'])}]" if b["has_conflict"] else ""
         print(
             f"- {b['brand_code']} {b['name']} | {b['category']}/{b['sub_category']} "
             f"| {b['distance_km']} km | fit={b['fit_score']} "
-            f"| budget={b['budget_fit']} ({b['matched_tier']}){flag}"
+            f"| budget={b['budget_fit']} ({b['matched_tier']}) | {b['data_origin']}{flag}"
         )
     print(f"\nGrup Konflik ({len(res['conflict_groups'])}):")
     for g in res["conflict_groups"]:
@@ -946,8 +1681,11 @@ def _run_cli_test(radius_meters: int, categories: list[str], live_overpass: bool
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Uji mandiri Tool 3 Sponsy")
-    parser.add_argument("--test", action="store_true", help="Jalankan simulasi lokal.")
+    parser = argparse.ArgumentParser(description="Uji mandiri Tool 3 Sponsy (Opsi B)")
+    parser.add_argument("--test", action="store_true", help="Jalankan simulasi CLI.")
+    parser.add_argument("--city", type=str, default="Semarang", help="Nama kota (default Semarang).")
+    parser.add_argument("--lat", type=float, default=None, help="Opsional: venue_lat eksplisit.")
+    parser.add_argument("--lng", type=float, default=None, help="Opsional: venue_lng eksplisit.")
     parser.add_argument("--radius", type=int, default=5000, help="Radius meter (default 5000).")
     parser.add_argument(
         "--categories",
@@ -958,13 +1696,26 @@ def main() -> None:
     parser.add_argument(
         "--live-overpass",
         action="store_true",
-        help="Paksa coba panggil OpenStreetMap Overpass API secara langsung.",
+        help="Paksa panggil OpenStreetMap Overpass API langsung.",
+    )
+    parser.add_argument(
+        "--sync-db",
+        action="store_true",
+        help="Ikut upsert kandidat OSM ke tabel public.brands Supabase.",
     )
     args = parser.parse_args()
 
     if args.test:
         cats = [c.strip() for c in args.categories.split(",") if c.strip()]
-        _run_cli_test(args.radius, cats, args.live_overpass)
+        _run_cli_test(
+            city=args.city,
+            radius_meters=args.radius,
+            categories=cats,
+            live_overpass=args.live_overpass,
+            venue_lat=args.lat,
+            venue_lng=args.lng,
+            sync_db=args.sync_db,
+        )
     else:
         parser.print_help()
 
