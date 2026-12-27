@@ -3,14 +3,17 @@ from __future__ import annotations
 import json
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 from urllib import error, parse, request
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import Response
 from pydantic import BaseModel
+
+from tools.pdf_generator import generate_mou_pdf, generate_proposal_pdf
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(BACKEND_DIR / ".env")
@@ -25,6 +28,15 @@ class ProposalSendRequest(BaseModel):
     subject: str
     body: str
     include_coupon: Optional[bool] = False
+
+
+class PdfGenerateRequest(BaseModel):
+    event_name: str
+    sponsor_name: str
+    tier_name: str
+    amount: str
+    doc_type: Optional[str] = "proposal"  # "proposal" atau "mou"
+    date_str: Optional[str] = None
 
 
 # ---------------------------------------------------------------------
@@ -201,3 +213,36 @@ def send_proposal_to_sandbox(payload: ProposalSendRequest):
         "coupon_code": coupon_code,
         "info": "Proposal berhasil disimpan ke Supabase dan dikirim ke Sandbox Inbox.",
     }
+
+
+@router.post("/generate-pdf")
+def generate_pdf_endpoint(payload: PdfGenerateRequest):
+    """
+    Membuat dan mengunduh file PDF Proposal atau MoU Sponsorship.
+    """
+    doc_type = (payload.doc_type or "proposal").lower()
+
+    if doc_type == "mou":
+        tanggal = payload.date_str or date.today().isoformat()
+        pdf_bytes = generate_mou_pdf(
+            event_name=payload.event_name,
+            sponsor_name=payload.sponsor_name,
+            tier_name=payload.tier_name,
+            amount=payload.amount,
+            date_str=tanggal,
+        )
+        filename = f"MoU_{payload.sponsor_name.replace(' ', '_')}.pdf"
+    else:
+        pdf_bytes = generate_proposal_pdf(
+            event_name=payload.event_name,
+            sponsor_name=payload.sponsor_name,
+            tier_name=payload.tier_name,
+            amount=payload.amount,
+        )
+        filename = f"Proposal_{payload.sponsor_name.replace(' ', '_')}.pdf"
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
