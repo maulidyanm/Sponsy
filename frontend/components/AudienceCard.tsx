@@ -4,9 +4,11 @@ import {
   useState,
   useEffect,
   useMemo,
+  useCallback,
   type ChangeEvent,
   type FormEvent,
 } from "react";
+import dynamic from "next/dynamic";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -263,6 +265,15 @@ const DEFAULT_API_BASE = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 ).replace(/\/$/, "");
 
+const VenuePickerMap = dynamic(() => import("./VenuePickerMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[220px] w-full items-center justify-center rounded-lg border border-[#1E2230] bg-[#101218] text-[11px] text-[#94A3B8]">
+      Memuat peta lokasi...
+    </div>
+  ),
+});
+
 const AGE_COLORS = ["#3B82F6", "#C3F55B", "#64748B", "#818CF8", "#34D399"];
 
 function formatRupiah(amount: number): string {
@@ -488,6 +499,16 @@ export default function AudienceCard({
   const [venueName, setVenueName] = useState(
     initialData?.event.venue_name ?? "Kawasan Simpang Lima Semarang",
   );
+  const [venueLat, setVenueLat] = useState(
+    initialData?.event.venue_lat != null
+      ? String(initialData.event.venue_lat)
+      : "-6.9932",
+  );
+  const [venueLng, setVenueLng] = useState(
+    initialData?.event.venue_lng != null
+      ? String(initialData.event.venue_lng)
+      : "110.4203",
+  );
   const [capacity, setCapacity] = useState(
     String(initialData?.event.capacity ?? 1500),
   );
@@ -514,6 +535,11 @@ export default function AudienceCard({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
+  const handleSelectVenueLocation = useCallback((lat: number, lng: number) => {
+    setVenueLat(lat.toFixed(6));
+    setVenueLng(lng.toFixed(6));
+  }, []);
+
   useEffect(() => {
     if (!initialEventId) return;
     let cancelled = false;
@@ -531,6 +557,12 @@ export default function AudienceCard({
           setEventType(json.event.event_type);
           setCity(json.event.city);
           setVenueName(json.event.venue_name ?? "");
+          setVenueLat(
+            json.event.venue_lat != null ? String(json.event.venue_lat) : "",
+          );
+          setVenueLng(
+            json.event.venue_lng != null ? String(json.event.venue_lng) : "",
+          );
           setCapacity(String(json.event.capacity));
           setTargetFund(String(json.event.target_fund));
           setEventDate(json.event.event_date ?? "");
@@ -658,11 +690,37 @@ export default function AudienceCard({
       return;
     }
     if (!Number.isFinite(parsedCapacity) || parsedCapacity <= 0) {
-      setErrorMsg("Kapasitas penonton harus lebih besar dari 0.");
+      setErrorMsg("Kapasitas pengunjung harus lebih besar dari 0.");
       return;
     }
     if (!Number.isFinite(parsedTargetFund) || parsedTargetFund <= 0) {
       setErrorMsg("Target dana sponsor harus lebih besar dari 0.");
+      return;
+    }
+
+    const hasLat = venueLat.trim() !== "";
+    const hasLng = venueLng.trim() !== "";
+    const parsedLat = hasLat ? Number(venueLat) : null;
+    const parsedLng = hasLng ? Number(venueLng) : null;
+
+    if (hasLat !== hasLng) {
+      setErrorMsg(
+        "Lengkapi kedua koordinat (latitude dan longitude), atau kosongkan keduanya.",
+      );
+      return;
+    }
+    if (
+      parsedLat !== null &&
+      (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90)
+    ) {
+      setErrorMsg("Latitude venue harus berada di antara -90 dan 90.");
+      return;
+    }
+    if (
+      parsedLng !== null &&
+      (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180)
+    ) {
+      setErrorMsg("Longitude venue harus berada di antara -180 dan 180.");
       return;
     }
 
@@ -676,6 +734,8 @@ export default function AudienceCard({
           event_type: eventType.trim() || "Festival Musik / Kreatif",
           city: city.trim(),
           venue_name: venueName.trim() || null,
+          venue_lat: parsedLat !== null ? Number(parsedLat.toFixed(6)) : null,
+          venue_lng: parsedLng !== null ? Number(parsedLng.toFixed(6)) : null,
           capacity: Math.round(parsedCapacity),
           target_fund: Math.round(parsedTargetFund),
           target_categories: selectedCategories,
@@ -758,6 +818,16 @@ export default function AudienceCard({
     setEventType(DEMO_PREVIEW_DATA.event.event_type);
     setCity(DEMO_PREVIEW_DATA.event.city);
     setVenueName(DEMO_PREVIEW_DATA.event.venue_name ?? "");
+    setVenueLat(
+      DEMO_PREVIEW_DATA.event.venue_lat != null
+        ? String(DEMO_PREVIEW_DATA.event.venue_lat)
+        : "-6.9932",
+    );
+    setVenueLng(
+      DEMO_PREVIEW_DATA.event.venue_lng != null
+        ? String(DEMO_PREVIEW_DATA.event.venue_lng)
+        : "110.4203",
+    );
     setCapacity(String(DEMO_PREVIEW_DATA.event.capacity));
     setTargetFund(String(DEMO_PREVIEW_DATA.event.target_fund));
     setEventDate(DEMO_PREVIEW_DATA.event.event_date ?? "");
@@ -799,6 +869,23 @@ export default function AudienceCard({
       ? "SMG-DEMO"
       : summaryData.event.id.slice(0, 8)
     : "baru";
+
+  const parsedLatInput = venueLat.trim() === "" ? null : Number(venueLat);
+  const parsedLngInput = venueLng.trim() === "" ? null : Number(venueLng);
+  const mapLat =
+    parsedLatInput !== null &&
+    Number.isFinite(parsedLatInput) &&
+    parsedLatInput >= -90 &&
+    parsedLatInput <= 90
+      ? parsedLatInput
+      : null;
+  const mapLng =
+    parsedLngInput !== null &&
+    Number.isFinite(parsedLngInput) &&
+    parsedLngInput >= -180 &&
+    parsedLngInput <= 180
+      ? parsedLngInput
+      : null;
 
   return (
     <section className="flex flex-col gap-4">
@@ -999,14 +1086,14 @@ export default function AudienceCard({
             </div>
           </div>
 
-          {/* Toggle Detail Tambahan (Venue, Jenis, Tanggal, Kapasitas) */}
+          {/* Toggle Detail Tambahan (Peta, Venue, Jenis, Tanggal, Kapasitas) */}
           <button
             type="button"
             onClick={() => setShowAdvancedFields((prev) => !prev)}
             className="flex w-full items-center justify-between rounded-xl border border-[#1E2230] bg-[#0B0D13]/70 px-3 py-2 text-[11px] font-medium text-[#94A3B8] transition hover:border-[#2E3548] hover:text-[#E2E8F0]"
           >
             <span>
-              Detail venue, tanggal &amp; kapasitas ({formatNumber(Number(capacity) || 0)} orang)
+              Lokasi peta, venue, tanggal &amp; kapasitas ({formatNumber(Number(capacity) || 0)} orang)
             </span>
             {showAdvancedFields ? (
               <ChevronUp className="h-3.5 w-3.5" />
@@ -1031,6 +1118,76 @@ export default function AudienceCard({
                   onChange={(e) => setVenueName(e.target.value)}
                   className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none focus:border-[#3B82F6]"
                 />
+              </div>
+
+              <div className="space-y-2 sm:col-span-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-[#94A3B8]">
+                    Titik Lokasi Venue (Peta)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVenueLat("-6.9932");
+                      setVenueLng("110.4203");
+                    }}
+                    className="font-mono text-[10px] text-[#60A5FA] hover:underline"
+                  >
+                    Reset Simpang Lima
+                  </button>
+                </div>
+
+                <VenuePickerMap
+                  lat={mapLat}
+                  lng={mapLng}
+                  venueName={venueName || city}
+                  onSelectLocation={handleSelectVenueLocation}
+                />
+
+                <p className="text-[10px] text-[#64748B]">
+                  Klik di peta atau geser pin untuk memilih koordinat venue.
+                </p>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label
+                      htmlFor="event-venue-lat"
+                      className="mb-1 block font-mono text-[10px] text-[#94A3B8]"
+                    >
+                      venue_lat
+                    </label>
+                    <input
+                      id="event-venue-lat"
+                      type="number"
+                      step="any"
+                      min={-90}
+                      max={90}
+                      value={venueLat}
+                      onChange={(e) => setVenueLat(e.target.value)}
+                      placeholder="-6.9932"
+                      className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#F8FAFC] outline-none focus:border-[#3B82F6]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="event-venue-lng"
+                      className="mb-1 block font-mono text-[10px] text-[#94A3B8]"
+                    >
+                      venue_lng
+                    </label>
+                    <input
+                      id="event-venue-lng"
+                      type="number"
+                      step="any"
+                      min={-180}
+                      max={180}
+                      value={venueLng}
+                      onChange={(e) => setVenueLng(e.target.value)}
+                      placeholder="110.4203"
+                      className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#F8FAFC] outline-none focus:border-[#3B82F6]"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div>
@@ -1070,7 +1227,7 @@ export default function AudienceCard({
                   htmlFor="event-capacity"
                   className="mb-1 block text-[11px] font-medium text-[#94A3B8]"
                 >
-                  Target Kapasitas Penonton
+                  Target Kapasitas Pengunjung
                 </label>
                 <input
                   id="event-capacity"
