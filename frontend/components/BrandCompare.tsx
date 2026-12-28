@@ -1000,18 +1000,18 @@ export default function BrandCompare({
           </p>
         </div>
 
-        <div className="sponsy-card-cobalt flex flex-col justify-between rounded-2xl p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#CBD5E1]">
+        <div className="sponsy-card-cobalt @container flex min-w-0 flex-col justify-between rounded-2xl p-4 @3xs:p-5">
+          <div className="flex items-start justify-between gap-2">
+            <span className="min-w-0 text-xs font-medium leading-snug text-[#CBD5E1]">
               Potensi Anggaran Maks.
             </span>
             {matchData && (
-              <span className="rounded-full bg-[#C3F55B] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#090A0F]">
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-[#C3F55B] px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[#090A0F] @3xs:px-2.5 @3xs:text-[11px]">
                 {budgetCoveragePct}% target
               </span>
             )}
           </div>
-          <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[30px]">
+          <p className="mt-3 whitespace-nowrap text-[20px] font-bold leading-tight tracking-tight tabular-nums text-[#F8FAFC] @3xs:text-[24px] @xs:text-[30px]">
             {matchData ? formatRupiah(totalMaxBudget) : "—"}
           </p>
           <p className="mt-2 text-[11px] text-[#CBD5E1]">
