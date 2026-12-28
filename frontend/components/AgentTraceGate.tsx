@@ -12,6 +12,8 @@ import {
   Compass,
   Database,
   FileText,
+  History,
+  MapPinOff,
   Play,
   RefreshCw,
   RotateCcw,
@@ -19,8 +21,13 @@ import {
   ShieldCheck,
   Sparkles,
   Tag,
-  XCircle,
 } from "lucide-react";
+import {
+  AgentCommandBar,
+  type ParsedSponsorsAttachment,
+  type PreviousSponsorItem,
+} from "./AgentCommandBar";
+import { SponsorPreviewModal } from "./SponsorPreviewModal";
 
 export type AgentNodeStatus =
   | "idle"
@@ -56,7 +63,7 @@ export interface HitlCandidate {
   category: string;
   sub_category: string;
   fit_score: number;
-  distance_km: number;
+  distance_km: number | null;
   budget_min: number;
   budget_max: number;
   matched_tier: "Title Partner" | "Activation Partner" | "Community Supporter";
@@ -68,6 +75,10 @@ export interface HitlCandidate {
   awareness_value?: number;
   conversion_value?: number;
   asset_value?: number;
+  is_previous_sponsor?: boolean;
+  has_location?: boolean;
+  historical_tier?: string | null;
+  historical_amount?: number | null;
 }
 
 export interface ApprovedShortlistPayload {
@@ -124,6 +135,8 @@ interface LiveAgentBundle {
   include_coupon?: boolean;
   has_conflict?: boolean;
   fit_score?: number;
+  is_previous_sponsor?: boolean;
+  has_location?: boolean;
 }
 
 export interface LiveAgentRunResponse {
@@ -138,6 +151,8 @@ export interface LiveAgentRunResponse {
     min_budget_max?: number | null;
     max_budget_max?: number | null;
     excluded_brands?: string[];
+    excluded_categories?: string[];
+    previous_sponsors_count?: number;
     initial_radius_meters?: number;
     strict_category?: boolean;
     include_coupon_default?: boolean;
@@ -149,7 +164,7 @@ export interface LiveAgentRunResponse {
     status?: string;
     replan_count?: number;
     search_radius_meters?: number;
-    is_exclusive?: boolean; 
+    is_exclusive?: boolean;
     include_coupon_default?: boolean;
     include_coupon?: boolean;
     approved_brand_ids?: string[] | null;
@@ -176,12 +191,16 @@ export interface LiveAgentRunResponse {
       category?: string;
       sub_category?: string;
       fit_score?: number;
-      distance_km?: number;
+      distance_km?: number | null;
       budget_min?: number;
       budget_max?: number;
       has_conflict?: boolean;
       conflict_sub_category?: string | null;
       sandbox_email?: string;
+      is_previous_sponsor?: boolean;
+      has_location?: boolean;
+      historical_tier?: string | null;
+      historical_amount?: number | null;
     }>;
     conflict_groups?: Array<{
       sub_category?: string;
@@ -198,6 +217,8 @@ const DEFAULT_API_BASE = (
 
 const AGENT_API_PATHS = {
   run: "/api/agent/run",
+  parseSponsors: "/api/agent/parse-sponsors",
+  sponsorTemplate: "/api/agent/sponsor-template",
   approve: (runId: string) => `/api/agent/${encodeURIComponent(runId)}/approve`,
   revise: (runId: string) => `/api/agent/${encodeURIComponent(runId)}/revise`,
 };
@@ -651,7 +672,7 @@ function mapLiveResponseToGateState(data: LiveAgentRunResponse): {
       category: c?.category || "-",
       sub_category: c?.sub_category || "-",
       fit_score: c?.fit_score ?? b.fit_score ?? 0,
-      distance_km: c?.distance_km ?? 0,
+      distance_km: c?.distance_km ?? null,
       budget_min: c?.budget_min ?? 0,
       budget_max: c?.budget_max ?? 0,
       matched_tier: (b.tier_name ||
@@ -665,6 +686,17 @@ function mapLiveResponseToGateState(data: LiveAgentRunResponse): {
         c?.conflict_sub_category ?? (hasConflict ? c?.sub_category ?? null : null),
       recommended: hasConflict ? recommendedIds.has(b.brand_id) : true,
       sandbox_email: c?.sandbox_email || "sponsor@example.invalid",
+      is_previous_sponsor: Boolean(
+        c?.is_previous_sponsor ?? b.is_previous_sponsor,
+      ),
+      has_location:
+        typeof c?.has_location === "boolean"
+          ? c.has_location
+          : typeof b.has_location === "boolean"
+            ? b.has_location
+            : c?.distance_km !== null && c?.distance_km !== undefined,
+      historical_tier: c?.historical_tier ?? null,
+      historical_amount: c?.historical_amount ?? null,
     };
   });
 
@@ -893,8 +925,19 @@ function formatRevisionSummary(
   if (applied.excluded_brands?.length) {
     parts.push(`kecuali ${applied.excluded_brands.join(", ")}`);
   }
+  if (applied.excluded_categories?.length) {
+    parts.push(`tanpa kategori ${applied.excluded_categories.join(", ")}`);
+  }
+  if (
+    typeof applied.previous_sponsors_count === "number" &&
+    applied.previous_sponsors_count > 0
+  ) {
+    parts.push(`${applied.previous_sponsors_count} sponsor lama`);
+  }
   if (applied.initial_radius_meters) {
-    parts.push(`radius ${Math.round((applied.initial_radius_meters / 1000) * 10) / 10} km`);
+    parts.push(
+      `radius ${Math.round((applied.initial_radius_meters / 1000) * 10) / 10} km`,
+    );
   }
   if (typeof applied.include_coupon_default === "boolean") {
     parts.push(`kupon ${applied.include_coupon_default ? "AKTIF" : "NONAKTIF"}`);
@@ -924,10 +967,18 @@ function applyDemoRevision(
   let nextRadius = currentMeta.finalRadiusKm;
   const changes: string[] = [];
 
-  if (/\b(tanpa|matikan|hapus|non[- ]?aktif)\s+(?:kode\s+)?(kupon|voucher|diskon)\b/.test(lower)) {
+  if (
+    /\b(tanpa|matikan|hapus|non[- ]?aktif)\s+(?:kode\s+)?(kupon|voucher|diskon)\b/.test(
+      lower,
+    )
+  ) {
     nextCoupon = false;
     changes.push("kupon NONAKTIF");
-  } else if (/\b(pakai|sertakan|aktif(?:kan)?|dengan)\s+(?:kode\s+)?(kupon|voucher)\b/.test(lower)) {
+  } else if (
+    /\b(pakai|sertakan|aktif(?:kan)?|dengan)\s+(?:kode\s+)?(kupon|voucher)\b/.test(
+      lower,
+    )
+  ) {
     nextCoupon = true;
     changes.push("kupon AKTIF");
   }
@@ -940,14 +991,17 @@ function applyDemoRevision(
     changes.push("eksklusif AKTIF");
   }
 
-  const budgetMatch = lower.match(/(?:>=|>|di\s*atas|minimal|min\.?)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(jt|juta|rb|ribu)?\b/);
+  const budgetMatch = lower.match(
+    /(?:>=|>|di\s*atas|minimal|min\.?)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(jt|juta|rb|ribu)?\b/,
+  );
   if (budgetMatch) {
     const num = Number(budgetMatch[1].replace(",", "."));
-    const mult = budgetMatch[2]?.startsWith("jt") || budgetMatch[2]?.startsWith("juta")
-      ? 1_000_000
-      : budgetMatch[2]?.startsWith("rb") || budgetMatch[2]?.startsWith("ribu")
-        ? 1_000
-        : 1;
+    const mult =
+      budgetMatch[2]?.startsWith("jt") || budgetMatch[2]?.startsWith("juta")
+        ? 1_000_000
+        : budgetMatch[2]?.startsWith("rb") || budgetMatch[2]?.startsWith("ribu")
+          ? 1_000
+          : 1;
     const minVal = Math.round(num * mult);
     const filtered = working.filter((c) => c.budget_max >= minVal);
     if (filtered.length > 0) {
@@ -963,7 +1017,9 @@ function applyDemoRevision(
   }
 
   const excluded = working.filter((c) =>
-    new RegExp(`(jangan|hapus|buang|kecuali)\\s+${c.name.split(" ")[0].toLowerCase()}`).test(lower),
+    new RegExp(
+      `(jangan|hapus|buang|kecuali)\\s+${c.name.split(" ")[0].toLowerCase()}`,
+    ).test(lower),
   );
   if (excluded.length > 0 && excluded.length < working.length) {
     const exclIds = new Set(excluded.map((e) => e.id));
@@ -983,7 +1039,8 @@ function applyDemoRevision(
     nextCoupon,
     nextExclusive,
     nextMeta,
-    summary: changes.length > 0 ? changes.join(" · ") : "simulasi dijalankan ulang",
+    summary:
+      changes.length > 0 ? changes.join(" · ") : "simulasi dijalankan ulang",
   };
 }
 
@@ -1063,8 +1120,13 @@ export default function AgentTraceGate({
   const [includeExclusivity, setIncludeExclusivity] = useState(() =>
     initialRunData ? resolveExclusivityFlag(initialRunData) : false,
   );
-  const [revisionNote, setRevisionNote] = useState("");
-  const [showRevisionInput, setShowRevisionInput] = useState(false);
+
+  // State Command Bar & Import Excel Sponsor Tahun Lalu
+  const [attachment, setAttachment] = useState<ParsedSponsorsAttachment | null>(
+    null,
+  );
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const [isParsingFile, setIsParsingFile] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(() => {
@@ -1160,24 +1222,110 @@ export default function AgentTraceGate({
     setSelectedConflictWinnerId(null);
     setIncludeCoupon(true);
     setIncludeExclusivity(false);
-    setShowRevisionInput(false);
-    setRevisionNote("");
     startDemoReplay("waiting_hitl");
   }, [onPreviewChange, startDemoReplay, stopReplayTimer]);
 
-  async function handleRunLiveAgent() {
+  const handleSelectExcel = useCallback(
+    async (file: File) => {
+      setErrorMsg(null);
+      setIsParsingFile(true);
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch(`${baseUrl}${AGENT_API_PATHS.parseSponsors}`, {
+          method: "POST",
+          body: formData,
+        });
+        if (!res.ok) {
+          const detail = await readApiErrorDetail(
+            res,
+            `Gagal membaca file Excel/CSV (status ${res.status}).`,
+          );
+          throw new Error(detail);
+        }
+        const parsed = (await res.json()) as ParsedSponsorsAttachment;
+        setAttachment(parsed);
+        setPreviewModalOpen(true);
+        setStatusMsg(
+          `File ${parsed.file_name} terbaca (${parsed.valid_count} sponsor valid). Periksa checklist di preview lalu tekan ↑ untuk menjalankan.`,
+        );
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Gagal memproses file Excel/CSV.",
+        );
+      } finally {
+        setIsParsingFile(false);
+      }
+    },
+    [baseUrl],
+  );
+
+  const handleDownloadTemplate = useCallback(async () => {
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`${baseUrl}${AGENT_API_PATHS.sponsorTemplate}`);
+      if (!res.ok) {
+        const detail = await readApiErrorDetail(
+          res,
+          `Gagal mengunduh template Excel (status ${res.status}).`,
+        );
+        throw new Error(detail);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "template_sponsor_lama_sponsy.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal mengunduh template Excel.",
+      );
+    }
+  }, [baseUrl]);
+
+  const handleToggleSponsorRow = useCallback((index: number) => {
+    setAttachment((prev) => {
+      if (!prev) return prev;
+      const sponsors = prev.sponsors.map((row, idx) =>
+        idx === index ? { ...row, selected: !row.selected } : row,
+      );
+      return { ...prev, sponsors };
+    });
+  }, []);
+
+  const handleToggleAllSponsors = useCallback((checked: boolean) => {
+    setAttachment((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        sponsors: prev.sponsors.map((row) => ({ ...row, selected: checked })),
+      };
+    });
+  }, []);
+
+  async function handleRunLiveAgent(options?: {
+    promptNote?: string;
+    previousSponsors?: PreviousSponsorItem[];
+  }) {
     if (!eventId) {
       setErrorMsg(
-        "Belum ada event_id aktif dari Modul 01. Jalankan Pratinjau Demo atau simpan acara terlebih dahulu.",
+        "Belum ada event_id aktif dari Modul 01. Simpan acara di Tab 01 terlebih dahulu, atau klik Pratinjau Demo Agen.",
       );
       return;
     }
 
+    const promptNote = options?.promptNote?.trim() || "";
+    const previousSponsors = options?.previousSponsors ?? [];
+
     stopReplayTimer();
     setErrorMsg(null);
     setStatusMsg(null);
-    setShowRevisionInput(false);
-    setRevisionNote("");
     setIsCallingApi(true);
 
     try {
@@ -1189,6 +1337,10 @@ export default function AgentTraceGate({
           include_coupon_default: includeCoupon,
           is_exclusive: includeExclusivity,
           background: false,
+          ...(promptNote ? { prompt_note: promptNote } : {}),
+          ...(previousSponsors.length > 0
+            ? { previous_sponsors: previousSponsors }
+            : {}),
         }),
       });
       if (!res.ok) {
@@ -1224,6 +1376,10 @@ export default function AgentTraceGate({
       setCandidates(mapped.candidates);
       setNodes(mapped.nodes);
       setTrace(mapped.trace);
+      if (previousSponsors.length > 0) {
+        setAttachment(null);
+        setPreviewModalOpen(false);
+      }
       setStatusMsg(
         `Run live ${resolvedRunId} selesai di HITL Gate (${mapped.candidates.length} paket dari Supabase).`,
       );
@@ -1370,7 +1526,6 @@ export default function AgentTraceGate({
     );
     setGateStatus("approved");
     if (!isPreview) setHydratedRunStatus("APPROVED_DISPATCHING");
-    setShowRevisionInput(false);
     setNodes((prev) =>
       prev.map((n) =>
         n.code === "06"
@@ -1416,12 +1571,17 @@ export default function AgentTraceGate({
     });
   }
 
-    async function handleRequestRevision() {
+  async function handleRequestRevision(
+    noteText: string,
+    selectedSponsors: PreviousSponsorItem[] = [],
+  ) {
     if (isApprovedLocked || isCallingApi) return;
 
-    const trimmed = revisionNote.trim();
-    if (trimmed.length < 3) {
-      setErrorMsg("Tuliskan catatan revisi minimal 3 karakter sebelum menjalankan ulang agen.");
+    const trimmed = noteText.trim();
+    if (trimmed.length < 3 && selectedSponsors.length === 0) {
+      setErrorMsg(
+        "Isi instruksi revisi minimal 3 karakter atau lampirkan minimal 1 sponsor dari Excel.",
+      );
       return;
     }
 
@@ -1436,23 +1596,32 @@ export default function AgentTraceGate({
       setNodes((prev) =>
         prev.map((n) =>
           n.code === "06"
-            ? { ...n, subtitle: "Menjalankan ulang agen...", durationLabel: "Revisi", status: "running" }
+            ? {
+                ...n,
+                subtitle: "Menjalankan ulang agen...",
+                durationLabel: "Revisi",
+                status: "running",
+              }
             : n,
         ),
       );
 
       try {
-        const res = await fetch(`${baseUrl}${AGENT_API_PATHS.revise(activeRunId)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            revision_note: trimmed,
-            include_coupon_default: includeCoupon,
-            is_exclusive: includeExclusivity,
-            use_gemini: true,
-            background: false,
-          }),
-        });
+        const res = await fetch(
+          `${baseUrl}${AGENT_API_PATHS.revise(activeRunId)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              revision_note: trimmed,
+              previous_sponsors: selectedSponsors,
+              include_coupon_default: includeCoupon,
+              is_exclusive: includeExclusivity,
+              use_gemini: true,
+              background: false,
+            }),
+          },
+        );
         if (!res.ok) {
           const detail = await readApiErrorDetail(
             res,
@@ -1489,8 +1658,10 @@ export default function AgentTraceGate({
           setIncludeExclusivity(data.applied_revision.is_exclusive);
         }
 
-        setRevisionNote("");
-        setShowRevisionInput(false);
+        if (selectedSponsors.length > 0) {
+          setAttachment(null);
+          setPreviewModalOpen(false);
+        }
         setStatusMsg(
           `Revisi selesai dijalankan (run baru: ${resolvedRunId}) — ${formatRevisionSummary(data.applied_revision)}.`,
         );
@@ -1499,12 +1670,19 @@ export default function AgentTraceGate({
         setNodes((prev) =>
           prev.map((n) =>
             n.code === "06"
-              ? { ...n, subtitle: "Revisi gagal dikirim", durationLabel: nowTime, status: "rejected" }
+              ? {
+                  ...n,
+                  subtitle: "Revisi gagal dikirim",
+                  durationLabel: nowTime,
+                  status: "rejected",
+                }
               : n,
           ),
         );
         setErrorMsg(
-          err instanceof Error ? err.message : "Gagal menjalankan ulang agen untuk revisi.",
+          err instanceof Error
+            ? err.message
+            : "Gagal menjalankan ulang agen untuk revisi.",
         );
       } finally {
         setIsCallingApi(false);
@@ -1512,15 +1690,79 @@ export default function AgentTraceGate({
       return;
     }
 
-    // MODE PRATINJAU (DEMO): perbarui shortlist demo secara lokal agar stage demo tetap jalan offline
-    const demoRev = applyDemoRevision(trimmed, includeCoupon, includeExclusivity, liveMeta);
-    setCandidates(demoRev.nextCandidates);
+    // MODE PRATINJAU (DEMO): perbarui shortlist demo secara lokal
+    const demoNote =
+      trimmed || `Tambah ${selectedSponsors.length} sponsor tahun sebelumnya`;
+    const demoRev = applyDemoRevision(
+      demoNote,
+      includeCoupon,
+      includeExclusivity,
+      liveMeta,
+    );
+    const nextCandidates = [...demoRev.nextCandidates];
+    const summaryParts = [demoRev.summary];
+
+    if (selectedSponsors.length > 0) {
+      for (const s of selectedSponsors) {
+        const existingIdx = nextCandidates.findIndex(
+          (c) => c.name.trim().toLowerCase() === s.name.trim().toLowerCase(),
+        );
+        if (existingIdx >= 0) {
+          nextCandidates[existingIdx] = {
+            ...nextCandidates[existingIdx],
+            is_previous_sponsor: true,
+            historical_tier:
+              s.historical_tier ?? nextCandidates[existingIdx].historical_tier,
+            historical_amount:
+              s.historical_amount ??
+              nextCandidates[existingIdx].historical_amount,
+          };
+        } else {
+          const estDeal =
+            s.historical_amount && s.historical_amount > 0
+              ? s.historical_amount
+              : 4_000_000;
+          nextCandidates.unshift({
+            id: `demo-prev-${s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now()}-${nextCandidates.length}`,
+            brand_code: `PREV-${nextCandidates.length + 1}`,
+            name: s.name,
+            category: s.category || "F&B",
+            sub_category: "sponsor_lama",
+            fit_score: 90.0,
+            distance_km: s.address_hint ? 2.4 : null,
+            budget_min: Math.round(estDeal * 0.8),
+            budget_max: Math.round(estDeal * 1.25),
+            matched_tier: "Activation Partner",
+            base_deal: estDeal,
+            has_conflict: false,
+            conflict_sub_category: null,
+            recommended: true,
+            sandbox_email: s.email_pic || "prev@sponsy.sandbox",
+            is_previous_sponsor: true,
+            has_location: Boolean(s.address_hint),
+            historical_tier: s.historical_tier,
+            historical_amount: s.historical_amount,
+          });
+        }
+      }
+      summaryParts.push(`${selectedSponsors.length} sponsor tahun lalu`);
+      setAttachment(null);
+      setPreviewModalOpen(false);
+    }
+
+    const nextMeta: LiveRunMeta = {
+      ...demoRev.nextMeta,
+      totalCandidates: nextCandidates.length,
+    };
+    const combinedSummary = summaryParts.join(" · ");
+
+    setCandidates(nextCandidates);
     setIncludeCoupon(demoRev.nextCoupon);
     setIncludeExclusivity(demoRev.nextExclusive);
-    setLiveMeta(demoRev.nextMeta);
+    setLiveMeta(nextMeta);
     if (
       selectedConflictWinnerId &&
-      !demoRev.nextCandidates.some((c) => c.id === selectedConflictWinnerId)
+      !nextCandidates.some((c) => c.id === selectedConflictWinnerId)
     ) {
       setSelectedConflictWinnerId(null);
     }
@@ -1530,8 +1772,8 @@ export default function AgentTraceGate({
         if (n.code === "03") {
           return {
             ...n,
-            subtitle: `Replan ${demoRev.nextMeta.replanCount}x (revisi panitia)`,
-            durationLabel: `${demoRev.nextMeta.replanCount}x`,
+            subtitle: `Replan ${nextMeta.replanCount}x (revisi panitia)`,
+            durationLabel: `${nextMeta.replanCount}x`,
             status: "replan",
           };
         }
@@ -1554,7 +1796,7 @@ export default function AgentTraceGate({
         timestamp: nowTime,
         level: "warn",
         title: "Simulasi revisi dijalankan ulang (Mode Pratinjau)",
-        detail: `Catatan: "${trimmed}" → ${demoRev.summary}.`,
+        detail: `Catatan: "${demoNote}" → ${combinedSummary}.`,
       },
       {
         id: `tr-rev-gate-${Date.now() + 1}`,
@@ -1562,21 +1804,44 @@ export default function AgentTraceGate({
         timestamp: nowTime,
         level: "gate",
         title: "Kembali ke HITL Gate",
-        detail: `${demoRev.nextCandidates.length} kandidat tersisa setelah revisi. Silakan tinjau & setujui.`,
+        detail: `${nextCandidates.length} kandidat tersisa setelah revisi. Silakan tinjau & setujui.`,
       },
     ]);
     setStatusMsg(
-      `Simulasi revisi diterapkan (${demoRev.summary}). Untuk eksekusi agen asli ke backend & Supabase, simpan acara di Tab 01/ lalu klik Live.`,
+      `Simulasi revisi diterapkan (${combinedSummary}). Untuk eksekusi agen asli ke backend & Supabase, simpan acara di Tab 01/ lalu jalankan Live.`,
     );
-    setRevisionNote("");
-    setShowRevisionInput(false);
+  }
+
+  function handleCommandSubmit(text: string) {
+    const selectedSponsors = attachment
+      ? attachment.sponsors.filter((s) => s.selected)
+      : [];
+
+    if (
+      !isPreview &&
+      (hydratedRunStatus === "RUNNING" || hydratedRunStatus === "REPLANNING")
+    ) {
+      setErrorMsg("Agen masih berjalan — tunggu sampai selesai di HITL Gate.");
+      return;
+    }
+
+    // Belum ada run ATAU run sebelumnya sudah terkunci/disetujui -> buat run baru
+    if (!isLoaded || !activeRunId || isApprovedLocked) {
+      void handleRunLiveAgent({
+        promptNote: text,
+        previousSponsors: selectedSponsors,
+      });
+      return;
+    }
+
+    void handleRequestRevision(text, selectedSponsors);
   }
 
   const displayEventName = eventName ?? "Festival Musik Indie Semarang";
   const displayCity = eventCity ?? "Semarang";
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-4 pb-8">
       {/* Notifikasi Error / Status */}
       {errorMsg && (
         <div
@@ -2100,6 +2365,18 @@ export default function AgentTraceGate({
                                 Rekomendasi
                               </span>
                             )}
+                            {brand.is_previous_sponsor && (
+                              <span className="inline-flex items-center gap-1 rounded bg-[#FBBF24]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#FDE68A]">
+                                <History className="h-2.5 w-2.5" />
+                                Sponsor Tahun Lalu
+                              </span>
+                            )}
+                            {brand.distance_km === null && (
+                              <span className="inline-flex items-center gap-1 rounded bg-[#1E2230] px-1.5 py-0.5 text-[9px] text-[#94A3B8]">
+                                <MapPinOff className="h-2.5 w-2.5" />
+                                Tanpa pin peta
+                              </span>
+                            )}
                           </div>
                         </button>
                       );
@@ -2216,6 +2493,19 @@ export default function AgentTraceGate({
                               {brand.matched_tier} ·{" "}
                               {formatSubCategory(brand.sub_category)}
                             </span>
+                            {brand.is_previous_sponsor && (
+                              <span className="ml-2 inline-flex items-center gap-1 rounded bg-[#FBBF24]/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#FDE68A]">
+                                <History className="h-2.5 w-2.5" />
+                                Sponsor Tahun Lalu
+                              </span>
+                            )}
+                            {(brand.distance_km === null ||
+                              brand.has_location === false) && (
+                              <span className="ml-2 inline-flex items-center gap-1 rounded bg-[#1E2230] px-1.5 py-0.5 font-mono text-[9px] text-[#94A3B8]">
+                                <MapPinOff className="h-2.5 w-2.5" />
+                                Tanpa lokasi peta
+                              </span>
+                            )}
                             {isTentativeConflict && (
                               <span className="ml-2 rounded bg-[#FBBF24]/15 px-1.5 py-0.5 font-mono text-[9px] text-[#FBBF24]">
                                 belum dipilih
@@ -2239,54 +2529,13 @@ export default function AgentTraceGate({
                 </div>
               </div>
 
-              {/* Revision input */}
-                            {showRevisionInput && !isApprovedLocked && (
-                <div className="rounded-xl border border-[#272D40] bg-[#0B0D13] p-3">
-                  <label className="block text-[11px] font-medium text-[#CBD5E1]">
-                    Catatan revisi untuk agen / tim panitia
-                  </label>
-                  <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-                    <input
-                      type="text"
-                      value={revisionNote}
-                      disabled={isCallingApi}
-                      onChange={(e) => setRevisionNote(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !isCallingApi) {
-                          void handleRequestRevision();
-                        }
-                      }}
-                      placeholder="Contoh: Tambah kandidat fintech dengan budget > Rp4 jt"
-                      className="flex-1 rounded-xl border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none placeholder:text-[#64748B] focus:border-[#3B82F6] disabled:opacity-50"
-                    />
-                    <button
-                      type="button"
-                      disabled={isCallingApi}
-                      onClick={() => void handleRequestRevision()}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#FB7185]/45 bg-[#FB7185]/15 px-3.5 py-2 text-xs font-semibold text-[#FDA4AF] transition hover:bg-[#FB7185]/25 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${isCallingApi ? "animate-spin" : ""}`}
-                      />
-                      <span>
-                        {isCallingApi ? "Menjalankan..." : "Kirim & Jalankan Ulang"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
               {/* Action Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#1E2230] pt-3">
-                <button
-                  type="button"
-                  disabled={isApprovedLocked}
-                  onClick={() => setShowRevisionInput((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#272D40] bg-[#151822] px-4 py-2 text-xs font-semibold text-[#CBD5E1] transition hover:border-[#FB7185]/60 hover:text-[#FDA4AF] disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                  <span>Minta Revisi</span>
-                </button>
+                <p className="text-[11px] text-[#64748B]">
+                  {isApprovedLocked
+                    ? "Run ini terkunci. Ketik di command bar bawah untuk membuat run baru."
+                    : "Gunakan command bar di bawah untuk revisi atau import Excel sponsor lama."}
+                </p>
 
                 <div className="flex flex-wrap items-center gap-2">
                   {gateStatus !== "approved" ? (
@@ -2319,6 +2568,27 @@ export default function AgentTraceGate({
           </div>
         </>
       )}
+
+      {/* Command Bar & Modal Preview Excel */}
+      <AgentCommandBar
+        hasRun={isLoaded && Boolean(activeRunId) && !isApprovedLocked}
+        isSubmitting={isCallingApi || isReplaying}
+        isParsingFile={isParsingFile}
+        attachment={attachment}
+        onSelectExcel={(file) => void handleSelectExcel(file)}
+        onClearAttachment={() => setAttachment(null)}
+        onOpenPreview={() => setPreviewModalOpen(true)}
+        onDownloadTemplate={() => void handleDownloadTemplate()}
+        onSubmit={handleCommandSubmit}
+      />
+
+      <SponsorPreviewModal
+        open={previewModalOpen}
+        attachment={attachment}
+        onClose={() => setPreviewModalOpen(false)}
+        onToggleRow={handleToggleSponsorRow}
+        onToggleAll={handleToggleAllSponsors}
+      />
     </section>
   );
 }

@@ -16,6 +16,11 @@ Berisi:
 
 from __future__ import annotations
 
+import csv
+from io import BytesIO, StringIO
+from pydoc import text
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 import json
 import os
 import re
@@ -43,8 +48,10 @@ from tools.audience_tool import (  # noqa: E402
     calculate_sponsorship_tiers,
     query_audience_db,
 )
-from tools.brand_tool import search_brand_directory  # noqa: E402
-
+from tools.brand_tool import (  # noqa: E402
+    merge_previous_sponsors_into_candidates,
+    search_brand_directory,
+)
 router = APIRouter(prefix="/api/agent", tags=["Orkestrasi Agen AI"])
 
 # Pemetaan string included_assets dari Tool 2 (audience_tool.py) ke kode aset terstruktur
@@ -72,6 +79,16 @@ MAX_REPLAN_ITERATIONS = 2
 # ---------------------------------------------------------------------
 # Pydantic Request Schemas
 # ---------------------------------------------------------------------
+class PreviousSponsorInput(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    category: str | None = Field(default=None, max_length=60)
+    address_hint: str | None = Field(default=None, max_length=300)
+    historical_amount: int | None = Field(default=None, ge=0)
+    historical_tier: str | None = Field(default=None, max_length=80)
+    email_pic: str | None = Field(default=None, max_length=150)
+    notes: str | None = Field(default=None, max_length=500)
+    selected: bool = Field(default=True)
+
 class AgentRunPayload(BaseModel):
     event_id: str = Field(..., description="UUID acara dari tabel events.")
     initial_radius_meters: int = Field(default=5000, ge=500, le=50000)
@@ -109,15 +126,19 @@ class AgentRunPayload(BaseModel):
     preferred_keywords: list[str] = Field(default_factory=list)
     only_preferred_categories: bool = Field(default=False)
     excluded_brands: list[str] = Field(default_factory=list)
+    prompt_note: str | None = Field(default=None, max_length=1000)
+    previous_sponsors: list[PreviousSponsorInput] = Field(default_factory=list)
+    excluded_categories: list[str] = Field(default_factory=list)
+
 
 
 class AgentRevisePayload(BaseModel):
     revision_note: str = Field(
-        ...,
-        min_length=3,
+        default="",
         max_length=1000,
-        description="Catatan revisi bebas dari panitia (contoh: 'Tambah kandidat fintech dengan budget > Rp4 jt').",
+        description="Catatan revisi bebas dari panitia (opsional bila melampirkan Excel).",
     )
+    previous_sponsors: list[PreviousSponsorInput] = Field(default_factory=list)
     include_coupon_default: bool | None = Field(
         default=None,
         description="State checkbox include_coupon saat ini di UI (akan ditimpa bila teks catatan menyebut kupon).",
@@ -565,6 +586,98 @@ def _parse_idr_amount(raw_num: str, unit: str | None) -> int | None:
     except ValueError:
         return None
 
+EXTRA_EXCLUSION_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "otomotif": ("otomotif", "automotive", "motor", "mobil", "dealer", "bengkel"),
+    "rokok": ("rokok", "vape", "tembakau", "e-cigarette", "pod"),
+    "alkohol": ("alkohol", "miras", "bir", "wine", "liquor"),
+    "judi": ("judi", "gambling", "slot"),
+}
+
+SPONSOR_COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
+    "name": ("nama_brand", "nama brand", "nama", "brand", "nama perusahaan", "perusahaan", "mitra", "sponsor", "nama sponsor", "company"),
+    "category": ("kategori", "category", "bidang", "sektor", "industri"),
+    "address_hint": ("alamat", "address", "lokasi", "jalan", "alamat lengkap"),
+    "historical_amount": ("nilai_sponsor", "nilai sponsor", "nilai", "nominal", "budget", "dana", "kontribusi", "amount", "nilai tahun lalu", "biaya"),
+    "historical_tier": ("tier", "paket", "level", "kategori sponsor", "tier tahun lalu"),
+    "email_pic": ("email_pic", "email pic", "email", "e-mail", "email kontak", "kontak email"),
+    "notes": ("catatan", "notes", "keterangan", "note", "permintaan"),
+}
+
+
+def _parse_currency_value(raw: Any) -> int | None:
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, (int, float)):
+        val = int(round(raw))
+        return val if val > 0 else None
+    text = str(raw).strip()
+    if not text:
+        return None
+    m = re.search(
+        r"(?:rp\.?\s*)?(\d+(?:[.,]\d{1,3})*(?:[.,]\d{1,2})?)\s*(jt|juta|rb|ribu|k|m|mio)?",
+        text.lower(),
+    )
+    if not m:
+        return None
+    num_str, unit = m.group(1), m.group(2)
+    if not unit and re.fullmatch(r"\d+\.\d{1,2}", num_str):
+        val = int(round(float(num_str)))
+        return val if val > 0 else None
+    return _parse_idr_amount(num_str, unit)
+
+
+def _extract_previous_sponsors_from_text(text: str) -> list[dict[str, Any]]:
+    trigger = re.search(
+        r"(?:tambah(?:kan)?\s+sponsor(?:\s+tahun\s+lalu|\s+lama|\s+sebelumnya)?|sponsor\s+(?:tahun\s+lalu|lama|sebelumnya))\s*[:\-]?\s*([^.\n]+)",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if not trigger:
+        return []
+    raw_block = trigger.group(1)
+    # Potong sebelum klausa perintah lain (hapus/ubah/tanpa/radius)
+    raw_block = re.split(
+        r"\b(?:sama\s+hapus|lalu\s+hapus|hapus|kecuali|tanpa\s+kupon|tanpa\s+eksklusif|radius)\b",
+        raw_block,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0]
+    parts = re.split(r"(?:[,;]|\bdan\b)(?![^()]*\))", raw_block, flags=re.IGNORECASE)
+    extracted: list[dict[str, Any]] = []
+    for part in parts:
+        item = part.strip(" :-")
+        if len(item) < 2:
+            continue
+        hist_amount: int | None = None
+        category: str | None = None
+        paren = re.search(r"\(([^)]+)\)", item)
+        if paren:
+            meta_txt = paren.group(1)
+            hist_amount = _parse_currency_value(meta_txt)
+            meta_low = meta_txt.lower()
+            for aliases, canonical in REVISION_CATEGORY_ALIASES:
+                if any(re.search(rf"\b{re.escape(tok)}\b", meta_low) for tok in aliases):
+                    category = canonical
+                    break
+            item = (item[: paren.start()] + item[paren.end() :]).strip()
+        addr_hint: str | None = None
+        addr_m = re.search(r"\b((?:jl\.?|jalan)\s+.+)$", item, flags=re.IGNORECASE)
+        if addr_m:
+            addr_hint = addr_m.group(1).strip()
+            item = item[: addr_m.start()].strip(" ,-")
+        if len(item) >= 2:
+            extracted.append({
+                "name": item[:120],
+                "category": category,
+                "address_hint": addr_hint,
+                "historical_amount": hist_amount,
+                "historical_tier": None,
+                "email_pic": None,
+                "notes": "Ditambahkan lewat teks command bar",
+                "selected": True,
+            })
+    return extracted
+
 
 def _parse_revision_note_deterministic(
     note: str,
@@ -586,6 +699,30 @@ def _parse_revision_note_deterministic(
             for tok in matched_tokens:
                 if tok not in preferred_keywords:
                     preferred_keywords.append(tok)
+
+    # Deteksi kategori yang dikecualikan lebih dulu agar tidak mengganggu only_preferred & strict_category
+    excluded_categories: list[str] = []
+    for aliases, canonical in REVISION_CATEGORY_ALIASES:
+        for tok in aliases:
+            if re.search(
+                rf"\b(?:hapus|buang|keluarkan|jangan(?:\s+ada)?|kecuali|tanpa|exclude)\s+(?:kategori\s+)?{re.escape(tok)}\b",
+                lower,
+            ):
+                if canonical not in excluded_categories:
+                    excluded_categories.append(canonical)
+                if canonical in preferred_categories:
+                    preferred_categories.remove(canonical)
+                preferred_keywords = [kw for kw in preferred_keywords if kw not in aliases]
+    for extra_key, extra_aliases in EXTRA_EXCLUSION_KEYWORDS.items():
+        if any(
+            re.search(
+                rf"\b(?:hapus|buang|keluarkan|jangan(?:\s+ada)?|kecuali|tanpa|exclude)\s+(?:kategori\s+)?{re.escape(tok)}\b",
+                lower,
+            )
+            for tok in extra_aliases
+        ):
+            if extra_key not in excluded_categories:
+                excluded_categories.append(extra_key)
 
     only_preferred = bool(
         preferred_categories
@@ -629,9 +766,15 @@ def _parse_revision_note_deterministic(
 
     # Kupon & eksklusivitas (cek negasi terlebih dahulu)
     include_coupon_default: bool | None = None
-    if re.search(r"\b(tanpa|non[- ]?aktif(?:kan)?|matikan|hapus|hilangkan|no)\s+(?:kode\s+)?(kupon|voucher|diskon|coupon)\b", lower):
+    if re.search(
+        r"\b(tanpa|non[- ]?aktif(?:kan)?|matikan|hapus|hilangkan|no)\s+(?:kode\s+)?(kupon|voucher|diskon|coupon)\b",
+        lower,
+    ):
         include_coupon_default = False
-    elif re.search(r"\b(pakai|sertakan|aktif(?:kan)?|tambah|dengan|nyalakan)\s+(?:kode\s+)?(kupon|voucher|coupon)\b", lower):
+    elif re.search(
+        r"\b(pakai|sertakan|aktif(?:kan)?|tambah|dengan|nyalakan)\s+(?:kode\s+)?(kupon|voucher|coupon)\b",
+        lower,
+    ):
         include_coupon_default = True
 
     is_exclusive: bool | None = None
@@ -649,11 +792,17 @@ def _parse_revision_note_deterministic(
     if count_match:
         max_bundles = max(1, min(15, int(count_match.group(1))))
 
-    # Brand yang dikecualikan ("jangan Kopi Senja", "hapus BRD-001", "kecuali ...")
+    # Brand yang dikecualikan ("jangan Kopi Senja", "hapus BRD-001", "hapus OSM-N123", "kecuali ...")
     excluded_brands: list[str] = []
-    for code in re.findall(r"\bBRD-\d+\b", text, flags=re.IGNORECASE):
+    for code in re.findall(
+        r"\b(?:BRD-\d+|OSM-[A-Z]\d+|PREV-[A-Z0-9]+)\b", text, flags=re.IGNORECASE
+    ):
         code_up = code.upper()
-        if re.search(rf"(jangan|hapus|buang|keluarkan|kecuali|exclude|tanpa|ganti)\b.{{0,30}}\b{re.escape(code)}\b", text, flags=re.IGNORECASE):
+        if re.search(
+            rf"(jangan|hapus|buang|keluarkan|kecuali|exclude|tanpa|ganti)\b.{{0,30}}\b{re.escape(code)}\b",
+            text,
+            flags=re.IGNORECASE,
+        ):
             if code_up not in excluded_brands:
                 excluded_brands.append(code_up)
 
@@ -666,19 +815,25 @@ def _parse_revision_note_deterministic(
         cand_low = cand.lower()
         if cand_low in ("kupon", "voucher", "diskon", "coupon", "eksklusif", "konflik", "bentrok"):
             continue
+        if cand_low.startswith("kategori "):
+            continue
         if any(cand_low == tok for aliases, _ in REVISION_CATEGORY_ALIASES for tok in aliases):
             continue
-        if len(cand) >= 3 and cand not in excluded_brands:
+        if any(cand_low == tok for vals in EXTRA_EXCLUSION_KEYWORDS.values() for tok in vals):
+            continue
+        if len(cand) >= 3 and not any(e.lower() == cand_low for e in excluded_brands):
             excluded_brands.append(cand)
 
     # Strict category: longgarkan bila diminta atau bila meminta kategori di luar target acara
     strict_category: bool | None = None
     event_cats_low = {c.strip().lower() for c in event_categories}
     has_new_category = any(c.lower() not in event_cats_low for c in preferred_categories)
-    if re.search(r"\b(longgar(?:kan)?|semua\s+kategori|bebas\s+kategori|lintas\s+kategori)\b", lower) or (
-        has_new_category and not only_preferred
-    ):
+    if re.search(
+        r"\b(longgar(?:kan)?|semua\s+kategori|bebas\s+kategori|lintas\s+kategori)\b", lower
+    ) or (has_new_category and not only_preferred):
         strict_category = False
+
+    previous_sponsors = _extract_previous_sponsors_from_text(text)
 
     return {
         "preferred_categories": preferred_categories,
@@ -692,9 +847,28 @@ def _parse_revision_note_deterministic(
         "is_exclusive": is_exclusive,
         "max_bundles": max_bundles,
         "excluded_brands": excluded_brands,
+        "excluded_categories": excluded_categories,
+        "previous_sponsors": previous_sponsors,
         "parse_source": "deterministic_parser",
     }
 
+def _dedup_prev_sponsors(*groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_name: dict[str, dict[str, Any]] = {}
+    for group in groups:
+        for item in group:
+            name = str(item.get("name") or "").strip()
+            if not name:
+                continue
+            key = re.sub(r"\s+", " ", name).lower()
+            if key in by_name:
+                merged_item = dict(by_name[key])
+                for k, v in item.items():
+                    if v is not None and v != "":
+                        merged_item[k] = v
+                by_name[key] = merged_item
+            else:
+                by_name[key] = dict(item)
+    return list(by_name.values())
 
 def _parse_revision_note(
     note: str,
@@ -723,25 +897,27 @@ def _parse_revision_note(
         for c in (old_run.get("candidate_brands") or [])[:15]
     ]
     prompt = (
-        "Kamu adalah parser instruksi revisi untuk agen sponsorship B2B Sponsy. "
+        "Kamu adalah parser instruksi untuk agen sponsorship B2B Sponsy. "
         "Jawab HANYA JSON valid tanpa markdown fence.\n\n"
         f"Kategori acara saat ini: {event_categories}\n"
         f"Radius sebelumnya: {old_run.get('search_radius_meters', 5000)} meter\n"
         f"Daftar kandidat sebelumnya: {old_brands}\n"
-        f"Catatan revisi panitia: \"{note}\"\n\n"
+        f"Instruksi panitia: \"{note}\"\n\n"
         "Ekstrak parameter perubahan yang diminta secara eksplisit (isi null jika tidak disebut):\n"
         "{\n"
         '  "preferred_categories": ["nama kategori dari: F&B, Skincare, Fesyen, Fintech, Telekomunikasi, Gaya Hidup"],\n'
-        '  "preferred_keywords": ["kata kunci kategori/sub-kategori huruf kecil dari catatan"],\n'
+        '  "preferred_keywords": ["kata kunci kategori/sub-kategori huruf kecil dari instruksi"],\n'
         '  "only_preferred_categories": false,\n'
-        '  "min_budget_max": 4000000,\n'
+        '  "min_budget_max": null,\n'
         '  "max_budget_max": null,\n'
         '  "initial_radius_meters": null,\n'
         '  "strict_category": null,\n'
         '  "include_coupon_default": null,\n'
         '  "is_exclusive": null,\n'
         '  "max_bundles": null,\n'
-        '  "excluded_brands": ["nama atau brand_code yang diminta dihapus/dihindari"]\n'
+        '  "excluded_brands": ["nama atau kode BRD-/OSM-/PREV- yang diminta dihapus/dihindari"],\n'
+        '  "excluded_categories": ["kategori yang diminta dihapus penuh, mis. otomotif, rokok, F&B"],\n'
+        '  "previous_sponsors": [{"name": "nama brand", "category": null, "address_hint": null, "historical_amount": null, "historical_tier": null, "email_pic": null, "notes": null}]\n'
         "}"
     )
 
@@ -758,14 +934,16 @@ def _parse_revision_note(
         raw_text = (getattr(response, "text", None) or "").strip()
         if not raw_text:
             return base
-        raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.IGNORECASE).strip()
+        raw_text = re.sub(
+            r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.IGNORECASE
+        ).strip()
         parsed = json.loads(raw_text)
         if not isinstance(parsed, dict):
             return base
 
         def _pick_int(key: str, low: int, high: int) -> int | None:
             val = parsed.get(key)
-            if isinstance(val, (int, float)) and low <= int(val) <= high:
+            if isinstance(val, (int, float)) and not isinstance(val, bool) and low <= int(val) <= high:
                 return int(val)
             return base[key]
 
@@ -775,27 +953,51 @@ def _parse_revision_note(
                 return val
             return base[key]
 
-        pref_cats = parsed.get("preferred_categories")
-        pref_kws = parsed.get("preferred_keywords")
-        excl = parsed.get("excluded_brands")
+        def _pick_str_list(key: str, lower_items: bool = False) -> list[str]:
+            raw_list = parsed.get(key)
+            items = [
+                str(x).strip().lower() if lower_items else str(x).strip()
+                for x in (raw_list if isinstance(raw_list, list) else [])
+                if str(x).strip()
+            ]
+            return list(dict.fromkeys([*items, *base[key]]))
+
+        raw_prev = parsed.get("previous_sponsors")
+        gemini_prev: list[dict[str, Any]] = []
+        if isinstance(raw_prev, list):
+            for entry in raw_prev:
+                if not isinstance(entry, dict) or not str(entry.get("name") or "").strip():
+                    continue
+                raw_amt = entry.get("historical_amount")
+                if isinstance(raw_amt, (int, float)) and not isinstance(raw_amt, bool) and raw_amt >= 0:
+                    hist_amt = int(round(raw_amt))
+                elif raw_amt:
+                    hist_amt = _parse_currency_value(str(raw_amt))
+                else:
+                    hist_amt = None
+                email_raw = str(entry.get("email_pic") or "").strip()
+                gemini_prev.append(
+                    {
+                        "name": str(entry["name"]).strip()[:120],
+                        "category": str(entry["category"]).strip()[:60] if entry.get("category") else None,
+                        "address_hint": str(entry["address_hint"]).strip()[:300] if entry.get("address_hint") else None,
+                        "historical_amount": hist_amt,
+                        "historical_tier": str(entry["historical_tier"]).strip()[:80] if entry.get("historical_tier") else None,
+                        "email_pic": email_raw[:150] if "@" in email_raw else None,
+                        "notes": str(entry["notes"]).strip()[:500] if entry.get("notes") else "Ditambahkan lewat teks command bar",
+                        "selected": True,
+                    }
+                )
+
+        excl_cats = _pick_str_list("excluded_categories")
+        excl_cats_low = {c.lower() for c in excl_cats}
+        pref_cats = [
+            c for c in _pick_str_list("preferred_categories") if c.lower() not in excl_cats_low
+        ]
 
         merged = {
-            "preferred_categories": list(
-                dict.fromkeys(
-                    [
-                        *(str(x).strip() for x in (pref_cats if isinstance(pref_cats, list) else []) if str(x).strip()),
-                        *base["preferred_categories"],
-                    ]
-                )
-            ),
-            "preferred_keywords": list(
-                dict.fromkeys(
-                    [
-                        *(str(x).strip().lower() for x in (pref_kws if isinstance(pref_kws, list) else []) if str(x).strip()),
-                        *base["preferred_keywords"],
-                    ]
-                )
-            ),
+            "preferred_categories": pref_cats,
+            "preferred_keywords": _pick_str_list("preferred_keywords", lower_items=True),
             "only_preferred_categories": (
                 bool(parsed["only_preferred_categories"])
                 if isinstance(parsed.get("only_preferred_categories"), bool)
@@ -808,14 +1010,9 @@ def _parse_revision_note(
             "include_coupon_default": _pick_bool("include_coupon_default"),
             "is_exclusive": _pick_bool("is_exclusive"),
             "max_bundles": _pick_int("max_bundles", 1, 15),
-            "excluded_brands": list(
-                dict.fromkeys(
-                    [
-                        *(str(x).strip() for x in (excl if isinstance(excl, list) else []) if str(x).strip()),
-                        *base["excluded_brands"],
-                    ]
-                )
-            ),
+            "excluded_brands": _pick_str_list("excluded_brands"),
+            "excluded_categories": excl_cats,
+            "previous_sponsors": _dedup_prev_sponsors(base["previous_sponsors"], gemini_prev),
             "parse_source": f"gemini:{model_name}",
         }
         event_cats_low = {c.strip().lower() for c in event_categories}
@@ -842,6 +1039,20 @@ def _apply_revision_candidate_filters(
     working = list(candidates)
 
     # 1. Kecualikan brand yang diminta dihapus
+    if payload.excluded_categories:
+        excl_cats = [e.strip().lower() for e in payload.excluded_categories if e.strip()]
+        before = len(working)
+        working = [
+            c for c in working
+            if not any(
+                tok in f"{c.get('category') or ''} {c.get('sub_category') or ''} {c.get('name') or ''}".lower()
+                for tok in excl_cats
+            )
+        ]
+        removed = before - len(working)
+        if removed > 0:
+            notes.append(f"{removed} merek dikecualikan (kategori: {', '.join(payload.excluded_categories)})")
+
     if payload.excluded_brands:
         excl_low = [e.strip().lower() for e in payload.excluded_brands if e.strip()]
         before = len(working)
@@ -989,7 +1200,7 @@ def _template_copy_for_brand(
     sub_cat = str(brand.get("sub_category") or "").replace("_", " ")
     brand_name = str(brand.get("name") or "Brand Sponsor").replace("(Sintetis)", "").strip()
     dominant = str(audience_summary.get("dominant_persona") or "pengunjung muda setempat")
-    distance_km = brand.get("distance_km", 0)
+    distance_km = brand.get("distance_km")
     event_title = str(event.get("title") or "acara ini")
 
     if "f&b" in category or "kopi" in sub_cat:
@@ -1034,9 +1245,19 @@ def _template_copy_for_brand(
         )
         offer = None
 
+    dist_label = (
+        f"berjarak {distance_km} km dari venue"
+        if distance_km is not None
+        else "jangkauan fleksibel / tanpa pin lokasi fisik"
+    )
+    prev_prefix = (
+        "Terima kasih atas kolaborasi di edisi sebelumnya — kami mengusulkan kelanjutan/upgrade kerja sama. "
+        if brand.get("is_previous_sponsor")
+        else ""
+    )
     pitch = (
-        f"Cocok dengan {dominant} (fit score {brand.get('fit_score', 0)}/100) "
-        f"dan berjarak {distance_km} km dari venue. {roi_summary['note']}"
+        f"{prev_prefix}Cocok dengan {dominant} (fit score {brand.get('fit_score', 0)}/100), "
+        f"{dist_label}. {roi_summary['note']}"
     )
 
     return {
@@ -1089,6 +1310,18 @@ def _call_gemini_for_bundle_copy(
         if revision_note
         else ""
     )
+    dist_txt = (
+        f"{brand.get('distance_km')} km"
+        if brand.get("distance_km") is not None
+        else "tidak terpetakan / nasional"
+    )
+    prev_line = (
+        f"Status Mitra: SPONSOR TAHUN LALU (tier: {brand.get('historical_tier') or '-'}, "
+        f"nilai historis: {brand.get('historical_amount') or '-'}, catatan: {brand.get('historical_notes') or '-'}). "
+        "Gunakan nada warm outreach (ajak lanjut/upgrade kerja sama, bukan perkenalan dingin).\n"
+        if brand.get("is_previous_sponsor")
+        else ""
+    )
 
     prompt = (
         "Kamu adalah perancang strategi sponsorship B2B untuk aplikasi Sponsy. "
@@ -1097,7 +1330,8 @@ def _call_gemini_for_bundle_copy(
         f"Audiens: {audience_summary.get('dominant_persona', '-')} | "
         f"Minat utama: {top_interests or '-'}.\n"
         f"Brand: {brand.get('name')} | Kategori: {brand.get('category')} / {brand.get('sub_category')} | "
-        f"Jarak: {brand.get('distance_km')} km | Fit score: {brand.get('fit_score')}/100.\n"
+        f"Jarak: {dist_txt} | Fit score: {brand.get('fit_score')}/100.\n"
+        f"{prev_line}"
         f"Tier: {tier_name} | Fasilitas: {assets_text}.\n"
         f"ROI terhitung sistem (jangan ubah angka): {roi_summary['note']}\n"
         f"Aturan Kupon: {coupon_instruction}\n\n"
@@ -1289,6 +1523,7 @@ def generate_activation_bundle(
                 audience_summary=audience_summary,
                 include_coupon=include_coupon,
                 roi_summary=chosen_pricing["roi_summary"],
+                revision_note=revision_note,
             )
         if copy_data is None:
             copy_data = _template_copy_for_brand(
@@ -1348,6 +1583,8 @@ def generate_activation_bundle(
                 "fit_score": brand.get("fit_score"),
                 "has_conflict": brand.get("has_conflict", False),
                 "is_conflict_alternate": is_alt,
+                "is_previous_sponsor": bool(brand.get("is_previous_sponsor", False)),
+                "has_location": bool(brand.get("has_location", brand.get("lat") is not None)),
                 "roi_summary": chosen_pricing["roi_summary"],
                 "generator": copy_data["generator"],
             }
@@ -1509,6 +1746,9 @@ def run_agent_pipeline(
         selected_candidates: list[dict[str, Any]] = []
         conflict_alternates: list[dict[str, Any]] = []
         projected_funding = 0
+        resolved_prev_cache: dict[str, dict[str, Any]] = {}
+        prev_sponsors_list = [s.model_dump() for s in payload.previous_sponsors if s.selected]
+
 
         while True:
             search_categories = (
@@ -1547,6 +1787,21 @@ def run_agent_pipeline(
 
             raw_candidates = brand_result.get("candidate_brands") or []
             raw_conflicts = brand_result.get("conflict_groups") or []
+            prev_notes: list[str] = []
+            if prev_sponsors_list:
+                raw_candidates, raw_conflicts, prev_notes = merge_previous_sponsors_into_candidates(
+                    candidates=raw_candidates,
+                    previous_sponsors=prev_sponsors_list,
+                    city=city,
+                    venue_lat=event.get("venue_lat"),
+                    venue_lng=event.get("venue_lng"),
+                    audience_summary=audience_summary,
+                    valuation_result=valuation_result,
+                    target_categories=search_categories,
+                    radius_meters=radius,
+                    resolved_cache=resolved_prev_cache,
+                )
+
             all_candidates, conflict_groups, filter_notes, unmet_revision = (
                 _apply_revision_candidate_filters(
                     candidates=raw_candidates,
@@ -1555,6 +1810,7 @@ def run_agent_pipeline(
                     allow_fallback=(replan_count >= MAX_REPLAN_ITERATIONS),
                 )
             )
+            filter_notes = [*prev_notes, *filter_notes]
             brand_result["candidate_brands"] = all_candidates
             brand_result["conflict_groups"] = conflict_groups
 
@@ -2193,6 +2449,86 @@ def start_agent_run(
             status_code=404, detail=f"Acara {valid_event_id} tidak ditemukan."
         )
 
+    # Parse prompt_note dari command bar (jika panitia mengetik instruksi awal)
+    effective_payload = payload
+    clean_prompt = (payload.prompt_note or "").strip()
+    if clean_prompt:
+        parsed = _parse_revision_note(
+            note=clean_prompt,
+            old_run={
+                "search_radius_meters": payload.initial_radius_meters,
+                "candidate_brands": [],
+            },
+            event_categories=event.get("target_categories") or [],
+            use_gemini=payload.use_gemini,
+        )
+        merged_prev = _dedup_prev_sponsors(
+            parsed["previous_sponsors"],
+            [s.model_dump() for s in payload.previous_sponsors],
+        )
+        effective_payload = payload.model_copy(
+            update={
+                "initial_radius_meters": (
+                    parsed["initial_radius_meters"]
+                    if parsed["initial_radius_meters"] is not None
+                    else payload.initial_radius_meters
+                ),
+                "is_exclusive": (
+                    parsed["is_exclusive"]
+                    if parsed["is_exclusive"] is not None
+                    else payload.is_exclusive
+                ),
+                "include_coupon_default": (
+                    parsed["include_coupon_default"]
+                    if parsed["include_coupon_default"] is not None
+                    else payload.include_coupon_default
+                ),
+                "strict_category": (
+                    parsed["strict_category"]
+                    if parsed["strict_category"] is not None
+                    else payload.strict_category
+                ),
+                "max_bundles": parsed["max_bundles"] or payload.max_bundles,
+                "revision_note": clean_prompt,
+                "revision_parse_source": parsed["parse_source"],
+                "min_budget_max": (
+                    parsed["min_budget_max"]
+                    if parsed["min_budget_max"] is not None
+                    else payload.min_budget_max
+                ),
+                "max_budget_max": (
+                    parsed["max_budget_max"]
+                    if parsed["max_budget_max"] is not None
+                    else payload.max_budget_max
+                ),
+                "preferred_categories": list(
+                    dict.fromkeys(
+                        [*payload.preferred_categories, *parsed["preferred_categories"]]
+                    )
+                ),
+                "preferred_keywords": list(
+                    dict.fromkeys(
+                        [*payload.preferred_keywords, *parsed["preferred_keywords"]]
+                    )
+                ),
+                "only_preferred_categories": (
+                    payload.only_preferred_categories
+                    or parsed["only_preferred_categories"]
+                ),
+                "excluded_brands": list(
+                    dict.fromkeys(
+                        [*payload.excluded_brands, *parsed["excluded_brands"]]
+                    )
+                ),
+                "excluded_categories": list(
+                    dict.fromkeys(
+                        [*payload.excluded_categories, *parsed["excluded_categories"]]
+                    )
+                ),
+                "previous_sponsors": [PreviousSponsorInput(**s) for s in merged_prev],
+            }
+        )
+
     try:
         created_rows = _supabase_request(
             "POST",
@@ -2201,9 +2537,9 @@ def start_agent_run(
                 "event_id": valid_event_id,
                 "status": "RUNNING",
                 "replan_count": 0,
-                "search_radius_meters": payload.initial_radius_meters,
+                "search_radius_meters": effective_payload.initial_radius_meters,
                 "target_fund": int(event["target_fund"]),
-                "is_exclusive": payload.is_exclusive,
+                "is_exclusive": effective_payload.is_exclusive,
             },
             prefer="return=representation",
         )
@@ -2213,8 +2549,8 @@ def start_agent_run(
     run_record = created_rows[0]
     run_id = str(run_record["id"])
 
-    if payload.background:
-        background_tasks.add_task(run_agent_pipeline, run_id, event, payload)
+    if effective_payload.background:
+        background_tasks.add_task(run_agent_pipeline, run_id, event, effective_payload)
         return {
             "run_id": run_id,
             "event_id": valid_event_id,
@@ -2223,7 +2559,7 @@ def start_agent_run(
         }
 
     try:
-        result = run_agent_pipeline(run_id, event, payload)
+        result = run_agent_pipeline(run_id, event, effective_payload)
     except RuntimeError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except SupabaseError as exc:
@@ -2235,6 +2571,142 @@ def start_agent_run(
         "status": result["run"]["status"],
         "mode": "sync",
         **result,
+    }
+
+def _map_row_headers(headers: list[str]) -> tuple[dict[str, str], list[str]]:
+    mapped: dict[str, str] = {}
+    ignored: list[str] = []
+    for raw_h in headers:
+        norm = re.sub(r"[^a-z0-9]+", " ", str(raw_h or "").strip().lower()).strip()
+        target_field = None
+        for field, aliases in SPONSOR_COLUMN_ALIASES.items():
+            if norm in aliases:
+                target_field = field
+                break
+        if target_field and target_field not in mapped:
+            mapped[target_field] = raw_h
+        elif raw_h:
+            ignored.append(raw_h)
+    return mapped, ignored
+
+
+@router.get("/sponsor-template")
+def download_sponsor_template() -> StreamingResponse:
+    """GET /api/agent/sponsor-template — Unduh template Excel (.xlsx) sponsor tahun lalu."""
+    try:
+        from openpyxl import Workbook
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="Package openpyxl belum terpasang. Jalankan pip install openpyxl.") from exc
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Sponsor Tahun Lalu"
+    ws.append(["nama_brand", "kategori", "alamat", "nilai_sponsor", "tier", "email_pic", "catatan"])
+    ws.append(["Kopi Nako", "F&B", "Jl. Pandanaran No. 45, Semarang", 5000000, "Gold Partner", "partnership@kopinako.id", "Minta booth 3x3"])
+    ws.append(["GoPay", "Fintech", "", 8000000, "Title Partner", "brand@gopay.example", "Aktivasi QRIS (tanpa lokasi fisik)"])
+
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="template_sponsor_lama_sponsy.xlsx"'},
+    )
+
+
+@router.post("/parse-sponsors")
+async def parse_previous_sponsors_file(file: UploadFile = File(...)) -> dict[str, Any]:
+    """POST /api/agent/parse-sponsors — Parse & bersihkan file .xlsx / .csv menjadi JSON preview."""
+    file_name = (file.filename or "sponsor.xlsx").strip()
+    ext = Path(file_name).suffix.lower()
+    if ext not in (".xlsx", ".csv"):
+        raise HTTPException(status_code=400, detail="Format file harus .xlsx atau .csv.")
+
+    raw_bytes = await file.read()
+    if len(raw_bytes) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Ukuran file maksimal 5 MB.")
+
+    rows_dicts: list[dict[str, Any]] = []
+    headers: list[str] = []
+
+    if ext == ".csv":
+        decoded = raw_bytes.decode("utf-8-sig", errors="replace")
+        sample = decoded[:2048]
+        delimiter = ";" if sample.count(";") > sample.count(",") else ","
+        reader = csv.DictReader(StringIO(decoded), delimiter=delimiter)
+        headers = list(reader.fieldnames or [])
+        rows_dicts = [dict(r) for r in reader]
+    else:
+        try:
+            from openpyxl import load_workbook
+        except ImportError as exc:
+            raise HTTPException(status_code=503, detail="Package openpyxl belum terpasang. Jalankan pip install openpyxl.") from exc
+        try:
+            wb = load_workbook(BytesIO(raw_bytes), data_only=True, read_only=True)
+            ws = wb.active
+            row_iter = ws.iter_rows(values_only=True)
+            header_row = next(row_iter, None)
+            if not header_row:
+                raise HTTPException(status_code=400, detail="File Excel kosong.")
+            headers = [str(c).strip() if c is not None else "" for c in header_row]
+            for r in row_iter:
+                if not any(cell is not None and str(cell).strip() != "" for cell in r):
+                    continue
+                rows_dicts.append({headers[i]: (r[i] if i < len(r) else None) for i in range(len(headers)) if headers[i]})
+            wb.close()
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Gagal membaca file Excel: {exc}") from exc
+
+    col_map, ignored_cols = _map_row_headers(headers)
+    if "name" not in col_map:
+        raise HTTPException(
+            status_code=400,
+            detail="Kolom nama brand tidak ditemukan. Gunakan header seperti 'nama_brand', 'brand', atau 'mitra'.",
+        )
+
+    sponsors: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    missing_addr = 0
+    for idx, row in enumerate(rows_dicts[:200], start=2):
+        raw_name = row.get(col_map["name"])
+        name = str(raw_name).strip() if raw_name is not None else ""
+        if not name:
+            warnings.append(f"Baris {idx}: nama brand kosong, dilewati.")
+            continue
+        raw_addr = row.get(col_map["address_hint"]) if "address_hint" in col_map else None
+        addr = str(raw_addr).strip() if raw_addr is not None else ""
+        if not addr:
+            missing_addr += 1
+        raw_cat = row.get(col_map["category"]) if "category" in col_map else None
+        raw_amt = row.get(col_map["historical_amount"]) if "historical_amount" in col_map else None
+        raw_tier = row.get(col_map["historical_tier"]) if "historical_tier" in col_map else None
+        raw_email = row.get(col_map["email_pic"]) if "email_pic" in col_map else None
+        raw_notes = row.get(col_map["notes"]) if "notes" in col_map else None
+        email_txt = str(raw_email).strip() if raw_email is not None else ""
+
+        sponsors.append({
+            "name": name[:120],
+            "category": str(raw_cat).strip()[:60] if raw_cat is not None and str(raw_cat).strip() else None,
+            "address_hint": addr[:300] or None,
+            "historical_amount": _parse_currency_value(raw_amt),
+            "historical_tier": str(raw_tier).strip()[:80] if raw_tier is not None and str(raw_tier).strip() else None,
+            "email_pic": email_txt[:150] if "@" in email_txt else None,
+            "notes": str(raw_notes).strip()[:500] if raw_notes is not None and str(raw_notes).strip() else None,
+            "selected": True,
+        })
+
+    return {
+        "file_name": file_name,
+        "total_rows_read": len(rows_dicts[:200]),
+        "valid_count": len(sponsors),
+        "missing_address_count": missing_addr,
+        "detected_columns": col_map,
+        "ignored_columns": ignored_cols,
+        "warnings": warnings[:20],
+        "sponsors": sponsors,
     }
 
 
@@ -2336,7 +2808,7 @@ def revise_agent_run(
     payload: AgentRevisePayload,
     background_tasks: BackgroundTasks,
 ) -> dict[str, Any]:
-    """POST /api/agent/{run_id}/revise — Parse catatan panitia & jalankan ulang agen dengan run_id baru."""
+    """POST /api/agent/{run_id}/revise — Parse catatan / Excel & jalankan ulang dengan run_id baru."""
     valid_run_id = _validate_uuid(run_id, "run_id")
     old_run = _fetch_agent_run_or_404(valid_run_id)
 
@@ -2349,6 +2821,15 @@ def revise_agent_run(
             ),
         )
 
+    # Validasi: wajib isi teks >= 3 huruf ATAU minimal 1 baris Excel terpilih
+    raw_note = payload.revision_note.strip()
+    selected_uploaded = [s for s in payload.previous_sponsors if s.selected]
+    if len(raw_note) < 3 and not selected_uploaded:
+        raise HTTPException(
+            status_code=400,
+            detail="Isi instruksi revisi minimal 3 karakter atau lampirkan data sponsor tahun sebelumnya.",
+        )
+
     event_id = str(old_run["event_id"])
     try:
         event = _fetch_event(event_id)
@@ -2357,14 +2838,88 @@ def revise_agent_run(
     if not event:
         raise HTTPException(status_code=404, detail=f"Acara {event_id} tidak ditemukan.")
 
-    clean_note = payload.revision_note.strip()
     event_categories = event.get("target_categories") or []
-    parsed = _parse_revision_note(
-        note=clean_note,
-        old_run=old_run,
-        event_categories=event_categories,
-        use_gemini=payload.use_gemini,
+    if len(raw_note) >= 3:
+        clean_note = raw_note
+        parsed = _parse_revision_note(
+            note=clean_note,
+            old_run=old_run,
+            event_categories=event_categories,
+            use_gemini=payload.use_gemini,
+        )
+    else:
+        clean_note = (
+            f"Tambahkan {len(selected_uploaded)} sponsor tahun sebelumnya dari lampiran"
+        )
+        parsed = {
+            "preferred_categories": [],
+            "preferred_keywords": [],
+            "only_preferred_categories": False,
+            "min_budget_max": None,
+            "max_budget_max": None,
+            "initial_radius_meters": None,
+            "strict_category": None,
+            "include_coupon_default": None,
+            "is_exclusive": None,
+            "max_bundles": None,
+            "excluded_brands": [],
+            "excluded_categories": [],
+            "previous_sponsors": [],
+            "parse_source": "excel_attachment",
+        }
+
+    # Carry-over sponsor lama dari run sebelumnya (skip yang diminta dihapus)
+    excl_low = [e.strip().lower() for e in parsed["excluded_brands"] if e.strip()]
+    carried_prev: list[dict[str, Any]] = []
+    for c in old_run.get("candidate_brands") or []:
+        if not c.get("is_previous_sponsor"):
+            continue
+        c_name = str(c.get("name") or "").strip()[:120]
+        if not c_name:
+            continue
+        c_code_low = str(c.get("brand_code") or "").strip().lower()
+        if any(tok in c_name.lower() or tok == c_code_low for tok in excl_low):
+            continue
+
+        email_val = str(c.get("sandbox_email") or "").strip()
+        clean_email = (
+            email_val
+            if ("@" in email_val and not email_val.endswith("@sponsy-sandbox.local"))
+            else None
+        )
+        raw_amt = c.get("historical_amount")
+        hist_amt = (
+            int(raw_amt)
+            if isinstance(raw_amt, (int, float))
+            and not isinstance(raw_amt, bool)
+            and raw_amt >= 0
+            else None
+        )
+        carried_prev.append(
+            {
+                "name": c_name,
+                "category": str(c.get("category") or "").strip()[:60] or None,
+                "address_hint": str(c.get("address_hint") or "").strip()[:300] or None,
+                "historical_amount": hist_amt,
+                "historical_tier": str(c.get("historical_tier") or "").strip()[:80]
+                or None,
+                "email_pic": clean_email,
+                "notes": str(c.get("historical_notes") or "").strip()[:500] or None,
+                "selected": True,
+            }
+        )
+
+    merged_prev_raw = _dedup_prev_sponsors(
+        carried_prev,
+        parsed["previous_sponsors"],
+        [s.model_dump() for s in payload.previous_sponsors],
     )
+    merged_prev = [
+        PreviousSponsorInput(**s)
+        for s in merged_prev_raw
+        if s.get("selected", True)
+        and not any(tok in str(s.get("name") or "").lower() for tok in excl_low)
+    ]
 
     effective_coupon = (
         parsed["include_coupon_default"]
@@ -2392,11 +2947,7 @@ def revise_agent_run(
     effective_strict = (
         parsed["strict_category"]
         if parsed["strict_category"] is not None
-        else (
-            payload.strict_category
-            if payload.strict_category is not None
-            else True
-        )
+        else (payload.strict_category if payload.strict_category is not None else True)
     )
     effective_max_bundles = parsed["max_bundles"] or 6
 
@@ -2420,6 +2971,8 @@ def revise_agent_run(
         preferred_keywords=parsed["preferred_keywords"],
         only_preferred_categories=parsed["only_preferred_categories"],
         excluded_brands=parsed["excluded_brands"],
+        excluded_categories=parsed["excluded_categories"],
+        previous_sponsors=merged_prev,
     )
 
     try:
@@ -2441,13 +2994,12 @@ def revise_agent_run(
 
     new_run_id = str(created_rows[0]["id"])
 
-    # Catat jejak revisi di run lama tanpa mengubah kolom status (aman dari CHECK constraint)
     old_logs = _fetch_agent_logs(valid_run_id)
     next_step = (max((int(l.get("step_order") or 0) for l in old_logs), default=0)) + 1
     _RunLogger(valid_run_id, start_step=next_step).log(
         phase="REPLAN",
         status="WARNING",
-        message=f"Panitia meminta revisi -> dilanjutkan ke run baru {new_run_id}. Catatan: \"{clean_note}\"",
+        message=f'Panitia meminta revisi -> dilanjutkan ke run baru {new_run_id}. Catatan: "{clean_note}"',
         metadata={"revision_note": clean_note, "next_run_id": new_run_id},
     )
     old_notes = str(old_run.get("approval_notes") or "").strip()
@@ -2455,7 +3007,11 @@ def revise_agent_run(
     try:
         _update_agent_run(
             valid_run_id,
-            {"approval_notes": (f"{old_notes} | {stamp}" if old_notes else stamp)[:2000]},
+            {
+                "approval_notes": (f"{old_notes} | {stamp}" if old_notes else stamp)[
+                    :2000
+                ]
+            },
         )
     except SupabaseError:
         pass
@@ -2467,6 +3023,8 @@ def revise_agent_run(
         "min_budget_max": parsed["min_budget_max"],
         "max_budget_max": parsed["max_budget_max"],
         "excluded_brands": parsed["excluded_brands"],
+        "excluded_categories": parsed["excluded_categories"],
+        "previous_sponsors_count": len(merged_prev),
         "initial_radius_meters": effective_radius,
         "strict_category": effective_strict,
         "include_coupon_default": effective_coupon,
