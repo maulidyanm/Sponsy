@@ -51,7 +51,10 @@ export default function EventHistorySidebar({
   onSelectItem,
   onDeleteItem,
 }: EventHistorySidebarProps) {
-  const groups = useMemo(() => groupHistoryByTime(items), [items]);
+  const groups = useMemo(
+    () => (items.length === 0 ? [] : groupHistoryByTime(items)),
+    [items],
+  );
 
   const renderHistoryContent = (mobileMode: boolean) => (
     <div className="flex h-full flex-col bg-[#0B0D13]">
