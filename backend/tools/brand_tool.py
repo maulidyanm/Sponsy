@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import difflib
+import time
 import json
 import math
 import os
@@ -1137,7 +1139,12 @@ def detect_conflict_groups(
 
         members_sorted = sorted(
             members,
-            key=lambda b: (-float(b["fit_score"]), float(b["distance_km"]), str(b["brand_code"])),
+            key=lambda b: (
+                not bool(b.get("is_previous_sponsor", False)),
+                -float(b["fit_score"]),
+                float(b["distance_km"]) if b.get("distance_km") is not None else 9999.0,
+                str(b["brand_code"]),
+            ),
         )
         all_codes = [str(m["brand_code"]) for m in members_sorted]
         recommended = members_sorted[0]
@@ -1591,6 +1598,547 @@ def get_brand_matches(
         "source": "live_computed",
         **result,
     }
+
+# ---------------------------------------------------------------------
+# Sponsor Tahun Sebelumnya: Geocoding Nominatim & Pencocokan 3 Lapis
+# ---------------------------------------------------------------------
+NOMINATIM_SEARCH_URL = os.getenv(
+    "NOMINATIM_SEARCH_URL", "https://nominatim.openstreetmap.org/search"
+).strip()
+MAX_NOMINATIM_CALLS_PER_RUN = 12
+PREVIOUS_SPONSOR_SCORE_BONUS = 12.0
+_EXCLUDED_ADMIN_ADDRESSTYPES = {
+    "city", "town", "village", "suburb", "county", "state",
+    "country", "municipality", "administrative", "province",
+}
+
+
+def _normalize_brand_name(name: str) -> str:
+    text = name.lower().replace("(sintetis)", " ")
+    text = re.sub(r"^(?:pt\.?|cv\.?|tbk\.?|ud\.?)\s+", "", text.strip())
+    text = re.sub(r"\s+(?:tbk\.?|indonesia|cabang.*|branch.*)$", "", text)
+    text = re.sub(r"[^a-z0-9\s]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _brand_names_match(name_a: str, name_b: str) -> float:
+    na = _normalize_brand_name(name_a)
+    nb = _normalize_brand_name(name_b)
+    if not na or not nb:
+        return 0.0
+    if na == nb:
+        return 1.0
+    # Cegah cocok palsu dari substring terlalu pendek (mis. "ko" di "kopi")
+    if min(len(na), len(nb)) >= 4 and (na in nb or nb in na):
+        tokens_a = set(na.split())
+        tokens_b = set(nb.split())
+        if tokens_a <= tokens_b or tokens_b <= tokens_a:
+            return 0.92
+    return difflib.SequenceMatcher(None, na, nb).ratio()
+
+
+def _is_not_null_coord_error(exc: SupabaseError) -> bool:
+    msg = exc.message.lower()
+    is_not_null = "23502" in msg or "not-null" in msg or "not null" in msg
+    return is_not_null and ("lat" in msg or "lng" in msg)
+
+
+def _read_exact_geo_cache_any(cache_key: str) -> dict[str, Any] | None:
+    try:
+        rows = (
+            _supabase_request(
+                "GET",
+                "geo_cache",
+                params={"cache_key": f"eq.{cache_key}", "select": "*", "limit": "1"},
+            )
+            or []
+        )
+        return rows[0] if rows else None
+    except SupabaseError:
+        return None
+
+
+def _query_nominatim_candidates(
+    query: str,
+    city: str,
+    center_lat: float,
+    center_lng: float,
+) -> list[dict[str, Any]] | None:
+    """Cari koordinat OSM lewat Nominatim dengan cache geo_cache; None berarti gagal jaringan."""
+    city_slug = re.sub(r"[^a-z0-9]+", "_", city.strip().lower()).strip("_") or "unknown"
+    q_hash = hashlib.sha256(query.strip().lower().encode("utf-8")).hexdigest()[:12]
+    cache_key = f"nom:{city_slug}:{q_hash}"
+
+    cached = _read_exact_geo_cache_any(cache_key)
+    if cached and isinstance(cached.get("places_json"), dict):
+        return cached["places_json"].get("results") or []
+
+    params = parse.urlencode({
+        "format": "jsonv2",
+        "limit": 5,
+        "addressdetails": 1,
+        "countrycodes": "id",
+        "q": query,
+    })
+    req = request.Request(
+        f"{NOMINATIM_SEARCH_URL}?{params}",
+        headers={
+            "User-Agent": "Sponsy-TechLeague2026/1.0 (sponsorship-matching)",
+            "Accept-Language": "id,en",
+        },
+        method="GET",
+    )
+    try:
+        with request.urlopen(req, timeout=8) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+    except (error.HTTPError, error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+        return None
+
+    if not isinstance(raw, list):
+        return None
+
+    cleaned: list[dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        # Tolak batas kota/provinsi agar tidak salah pin di titik tengah kota
+        if str(item.get("class") or "").lower() == "boundary":
+            continue
+        if str(item.get("addresstype") or "").lower() in _EXCLUDED_ADMIN_ADDRESSTYPES:
+            continue
+        try:
+            lat_f = float(item["lat"])
+            lng_f = float(item["lon"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        dist_km = haversine_km(center_lat, center_lng, lat_f, lng_f)
+        if dist_km > 60.0:
+            continue
+        cleaned.append({
+            "name": str(item.get("name") or "").strip(),
+            "display_name": str(item.get("display_name") or "").strip(),
+            "lat": lat_f,
+            "lng": lng_f,
+            "distance_km": round(dist_km, 2),
+        })
+
+    _save_geo_cache_to_db(
+        cache_key=cache_key,
+        city=city,
+        radius_meters=60000,
+        category_tag="nominatim_lookup",
+        places_json={"results": cleaned, "query": query},
+        source="openstreetmap_nominatim",
+    )
+    return cleaned
+
+
+def _build_prev_db_record(
+    sponsor: dict[str, Any],
+    city: str,
+    lat: float | None,
+    lng: float | None,
+) -> tuple[dict[str, Any], str]:
+    """Bangun record ketat 15 kolom public.brands untuk sponsor tahun sebelumnya (prefix PREV-)."""
+    name = str(sponsor.get("name") or "").strip()[:120]
+    address_hint = str(sponsor.get("address_hint") or "").strip()
+    norm_key = f"{_normalize_brand_name(name)}|{address_hint.lower()}|{city.strip().lower()}"
+    digest = hashlib.sha256(norm_key.encode("utf-8")).digest()
+    code_hex = digest.hex()[:8].upper()
+    brand_code = f"PREV-{code_hex}"
+
+    raw_cat = str(sponsor.get("category") or "").strip()
+    category = _canonical_category(raw_cat) if raw_cat else "F&B"
+    sub_category = _infer_sub_category(category, "", name)
+    profile = SUB_CATEGORY_PROFILES.get(sub_category, DEFAULT_SUB_CATEGORY_PROFILE)
+
+    hist_amount = sponsor.get("historical_amount")
+    if isinstance(hist_amount, (int, float)) and hist_amount > 0:
+        budget_min = max(500_000, int(round(hist_amount * 0.8)))
+        budget_max = max(budget_min, int(round(hist_amount * 1.25)))
+    else:
+        b_min_lo, b_min_hi = profile["budget_min_range"]
+        b_max_lo, b_max_hi = profile["budget_max_range"]
+        budget_min = max(500_000, _det_int(digest, 0, b_min_lo, b_min_hi, step=500_000))
+        budget_max = max(budget_min, _det_int(digest, 2, b_max_lo, b_max_hi, step=500_000))
+
+    a_min_lo, a_min_hi = profile["age_min_range"]
+    a_max_lo, a_max_hi = profile["age_max_range"]
+    target_age_min = max(0, _det_int(digest, 4, a_min_lo, a_min_hi, step=1))
+    target_age_max = min(100, max(target_age_min, _det_int(digest, 6, a_max_lo, a_max_hi, step=1)))
+
+    email_pic = str(sponsor.get("email_pic") or "").strip()
+    sandbox_email = (
+        email_pic if "@" in email_pic else f"prev-{code_hex.lower()}@sponsy-sandbox.local"
+    )
+
+    db_record = {
+        "brand_code": brand_code,
+        "name": name,
+        "category": category,
+        "sub_category": sub_category,
+        "city": city.strip() or "Semarang",
+        "lat": float(lat) if lat is not None else None,
+        "lng": float(lng) if lng is not None else None,
+        "budget_min": int(budget_min),
+        "budget_max": int(budget_max),
+        "target_age_min": int(target_age_min),
+        "target_age_max": int(target_age_max),
+        "target_interests": list(profile["interests"][:3]),
+        "target_spending_tiers": list(profile["spending"][:2]),
+        "sandbox_email": sandbox_email,
+        "is_synthetic": False,
+    }
+    return db_record, brand_code
+
+
+def _upsert_prev_brand_to_db(
+    db_record: dict[str, Any], fallback_lat: float, fallback_lng: float
+) -> dict[str, Any]:
+    """Upsert PREV-... ke public.brands; otomatis tangani kolom lat/lng NOT NULL."""
+    try:
+        rows = _supabase_request(
+            "POST",
+            "brands",
+            payload=[db_record],
+            params={"on_conflict": "brand_code"},
+            prefer="resolution=merge-duplicates,return=representation",
+        )
+        if rows and rows[0].get("id"):
+            return rows[0]
+    except SupabaseError as exc:
+        if db_record.get("lat") is None and _is_not_null_coord_error(exc):
+            safe_record = {**db_record, "lat": fallback_lat, "lng": fallback_lng}
+            rows = _supabase_request(
+                "POST",
+                "brands",
+                payload=[safe_record],
+                params={"on_conflict": "brand_code"},
+                prefer="resolution=merge-duplicates,return=representation",
+            )
+            if rows and rows[0].get("id"):
+                return rows[0]
+        raise
+    raise RuntimeError(f"Upsert sponsor lama '{db_record['name']}' tidak mengembalikan UUID.")
+
+
+def _apply_prev_sponsor_overlay(
+    cand: dict[str, Any],
+    sponsor: dict[str, Any],
+    match_layer: str,
+    has_location: bool,
+    valuation_result: dict[str, Any] | None,
+    matched_address: str | None = None,
+) -> dict[str, Any]:
+    out = dict(cand)
+    out["is_previous_sponsor"] = True
+    out["source_type"] = "previous_sponsor"
+    out["match_layer"] = match_layer
+    out["has_location"] = has_location
+    out["historical_amount"] = sponsor.get("historical_amount")
+    out["historical_tier"] = sponsor.get("historical_tier")
+    out["historical_notes"] = sponsor.get("notes")
+    out["address_hint"] = sponsor.get("address_hint")
+    if matched_address:
+        out["matched_address"] = matched_address
+
+    email_pic = str(sponsor.get("email_pic") or "").strip()
+    if "@" in email_pic:
+        out["sandbox_email"] = email_pic
+
+    hist_amount = sponsor.get("historical_amount")
+    if isinstance(hist_amount, (int, float)) and hist_amount > int(out.get("budget_max") or 0):
+        out["budget_max"] = int(round(hist_amount * 1.2))
+        b_fit, m_tier = _evaluate_budget_fit(
+            int(out.get("budget_min") or 0), out["budget_max"], valuation_result
+        )
+        out["budget_fit"] = b_fit
+        out["matched_tier"] = m_tier
+
+    breakdown = dict(out.get("score_breakdown") or {})
+    if "previous_sponsor_bonus" not in breakdown:
+        breakdown["previous_sponsor_bonus"] = PREVIOUS_SPONSOR_SCORE_BONUS
+        out["score_breakdown"] = breakdown
+        out["fit_score"] = round(
+            min(100.0, float(out.get("fit_score") or 0.0) + PREVIOUS_SPONSOR_SCORE_BONUS), 1
+        )
+    if not has_location:
+        out["lat"] = None
+        out["lng"] = None
+        out["distance_km"] = None
+        out["osm_verified"] = False
+    return out
+
+
+def _build_candidate_from_row(
+    row: dict[str, Any],
+    center_lat: float,
+    center_lng: float,
+    audience_summary: dict[str, Any] | None,
+    valuation_result: dict[str, Any] | None,
+    target_categories: list[str],
+    radius_meters: int,
+    has_location: bool,
+    data_origin: str,
+) -> dict[str, Any]:
+    if has_location and row.get("lat") is not None and row.get("lng") is not None:
+        lat_out: float | None = float(row["lat"])
+        lng_out: float | None = float(row["lng"])
+        dist_km: float | None = round(haversine_km(center_lat, center_lng, lat_out, lng_out), 2)
+        score_dist = dist_km
+    else:
+        lat_out, lng_out, dist_km = None, None, None
+        score_dist = radius_meters / 1000.0
+
+    fit_score, breakdown = calculate_fit_score(
+        brand=row,
+        audience_summary=audience_summary,
+        target_categories=target_categories,
+        distance_km=score_dist,
+        radius_meters=radius_meters,
+    )
+    if not has_location:
+        # Nilai jarak netral untuk brand online/tanpa alamat fisik
+        old_d = breakdown.get("distance", 10.0)
+        breakdown["distance"] = 7.5
+        fit_score = round(min(100.0, max(0.0, fit_score - old_d + 7.5)), 1)
+
+    budget_min = int(row.get("budget_min") or 0)
+    budget_max = int(row.get("budget_max") or 0)
+    budget_fit, matched_tier = _evaluate_budget_fit(budget_min, budget_max, valuation_result)
+
+    return {
+        "id": str(row["id"]),
+        "brand_code": str(row.get("brand_code") or ""),
+        "name": str(row.get("name") or ""),
+        "category": str(row.get("category") or "F&B"),
+        "sub_category": str(row.get("sub_category") or ""),
+        "city": str(row.get("city") or ""),
+        "lat": lat_out,
+        "lng": lng_out,
+        "distance_km": dist_km,
+        "budget_min": budget_min,
+        "budget_max": budget_max,
+        "budget_fit": budget_fit,
+        "matched_tier": matched_tier,
+        "target_age_min": int(row.get("target_age_min") or 0),
+        "target_age_max": int(row.get("target_age_max") or 100),
+        "target_interests": _parse_json_list(row.get("target_interests")),
+        "target_spending_tiers": _parse_json_list(row.get("target_spending_tiers")),
+        "sandbox_email": str(row.get("sandbox_email") or ""),
+        "is_synthetic": bool(row.get("is_synthetic", False)),
+        "data_origin": data_origin,
+        "osm_id": None,
+        "osm_tag": None,
+        "fit_score": fit_score,
+        "score_breakdown": breakdown,
+        "osm_verified": has_location,
+    }
+
+
+def merge_previous_sponsors_into_candidates(
+    candidates: list[dict[str, Any]],
+    previous_sponsors: list[dict[str, Any]],
+    city: str,
+    venue_lat: float | None,
+    venue_lng: float | None,
+    audience_summary: dict[str, Any] | None,
+    valuation_result: dict[str, Any] | None,
+    target_categories: list[str],
+    radius_meters: int,
+    resolved_cache: dict[str, dict[str, Any]] | None = None,
+    max_nominatim_calls: int = MAX_NOMINATIM_CALLS_PER_RUN,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    """Pencocokan 3 lapis: (1) Merge OSM sekitar venue, (2) public.brands, (3) Nominatim."""
+    working = [
+        {**c, "is_previous_sponsor": bool(c.get("is_previous_sponsor", False)), "has_location": c.get("lat") is not None and c.get("lng") is not None}
+        for c in candidates
+    ]
+    if not previous_sponsors:
+        return working, detect_conflict_groups(working), []
+
+    center_lat, center_lng, _ = _resolve_center_coords(city, venue_lat, venue_lng)
+    cache = resolved_cache if resolved_cache is not None else {}
+    notes: list[str] = []
+    nominatim_calls = 0
+    db_brands_rows: list[dict[str, Any]] | None = None
+
+    def _get_db_brands() -> list[dict[str, Any]]:
+        nonlocal db_brands_rows
+        if db_brands_rows is None:
+            try:
+                rows, _ = _fetch_brands_from_db(allow_local_fallback=False)
+                # Abaikan baris PREV- lama agar fallback venue coords tidak dianggap alamat asli
+                db_brands_rows = [
+                    r for r in rows
+                    if not str(r.get("brand_code") or "").startswith("PREV-")
+                    and r.get("lat") is not None and r.get("lng") is not None
+                ]
+            except SupabaseError:
+                db_brands_rows = []
+        return db_brands_rows
+
+    def _attach_or_merge_candidate(cand_to_add: dict[str, Any], sp: dict[str, Any], layer: str, has_loc: bool, addr: str | None = None) -> None:
+        cid = str(cand_to_add["id"])
+        for idx, existing in enumerate(working):
+            if str(existing["id"]) == cid:
+                working[idx] = _apply_prev_sponsor_overlay(existing, sp, layer, has_loc, valuation_result, addr)
+                return
+        working.append(_apply_prev_sponsor_overlay(cand_to_add, sp, layer, has_loc, valuation_result, addr))
+
+    for sp in previous_sponsors:
+        if not sp.get("selected", True):
+            continue
+        sp_name = str(sp.get("name") or "").strip()
+        if not sp_name:
+            continue
+        address_hint = str(sp.get("address_hint") or "").strip()
+        sp_key = f"{_normalize_brand_name(sp_name)}|{address_hint.lower()}"
+
+        # Pakai hasil iterasi replan sebelumnya agar tidak memanggil Nominatim ulang
+        if sp_key in cache:
+            cached_info = cache[sp_key]
+            _attach_or_merge_candidate(
+                cached_info["candidate"], sp, cached_info["layer"],
+                cached_info["has_location"], cached_info.get("matched_address"),
+            )
+            continue
+
+        # --- LAPIS 1: Cocokkan langsung ke kandidat OSM sekitar venue (tanpa duplikat pin) ---
+        if not address_hint:
+            osm_hits = [
+                (idx, _brand_names_match(sp_name, str(c.get("name") or "")))
+                for idx, c in enumerate(working)
+                if not c.get("is_previous_sponsor") and c.get("lat") is not None
+            ]
+            osm_hits = [(idx, sc) for idx, sc in osm_hits if sc >= 0.88]
+            if len(osm_hits) == 1:
+                idx = osm_hits[0][0]
+                working[idx] = _apply_prev_sponsor_overlay(
+                    working[idx], sp, "layer1_osm_merge", True, valuation_result
+                )
+                cache[sp_key] = {"candidate": working[idx], "layer": "layer1_osm_merge", "has_location": True}
+                notes.append(f"{sp_name}: digabung ke pin OSM '{working[idx]['name']}'")
+                continue
+
+        # --- LAPIS 2: Cocokkan ke tabel public.brands (bila unik di kota yang sama) ---
+        city_low = city.strip().lower()
+        db_hits = [
+            row for row in _get_db_brands()
+            if _brand_names_match(sp_name, str(row.get("name") or "")) >= 0.90
+            and (not row.get("city") or city_low in str(row.get("city") or "").lower() or str(row.get("city") or "").lower() in city_low)
+        ]
+        if len(db_hits) == 1 and not address_hint:
+            matched_row = db_hits[0]
+            cand = _build_candidate_from_row(
+                matched_row, center_lat, center_lng, audience_summary,
+                valuation_result, target_categories, radius_meters,
+                has_location=True, data_origin="previous_sponsor_brands_db",
+            )
+            _attach_or_merge_candidate(cand, sp, "layer2_brands_db", True)
+            cache[sp_key] = {"candidate": cand, "layer": "layer2_brands_db", "has_location": True}
+            notes.append(f"{sp_name}: cocok dengan tabel brands ('{matched_row['brand_code']}')")
+            continue
+
+        # --- LAPIS 3: Geocode Nominatim (jika ada alamat atau tunggal di kota acara) ---
+        matched_lat: float | None = None
+        matched_lng: float | None = None
+        matched_addr: str | None = None
+        layer_label = "manual_no_location"
+
+        if nominatim_calls < max_nominatim_calls:
+            query = f"{sp_name} {address_hint}" if address_hint else f"{sp_name} {city}"
+            if address_hint and city_low not in address_hint.lower():
+                query = f"{query} {city}"
+
+            # Jeda hanya bila benar-benar panggil jaringan (cache tidak perlu sleep)
+            city_slug = re.sub(r"[^a-z0-9]+", "_", city_low).strip("_") or "unknown"
+            q_hash = hashlib.sha256(query.strip().lower().encode("utf-8")).hexdigest()[:12]
+            is_cached = _read_exact_geo_cache_any(f"nom:{city_slug}:{q_hash}") is not None
+            if not is_cached and nominatim_calls > 0:
+                time.sleep(1.05)
+            if not is_cached:
+                nominatim_calls += 1
+
+            nom_results = _query_nominatim_candidates(query, city, center_lat, center_lng)
+            if nom_results:
+                name_filtered = [
+                    r for r in nom_results
+                    if _brand_names_match(sp_name, r["name"]) >= 0.75
+                    or _normalize_brand_name(sp_name) in _normalize_brand_name(r["display_name"])
+                ]
+                chosen = None
+                if address_hint:
+                    chosen = name_filtered[0] if name_filtered else nom_results[0]
+                elif len(name_filtered) == 1:
+                    chosen = name_filtered[0]
+                elif len(name_filtered) > 1:
+                    layer_label = "no_location_ambiguous"
+
+                if chosen:
+                    matched_lat = chosen["lat"]
+                    matched_lng = chosen["lng"]
+                    matched_addr = chosen["display_name"]
+                    layer_label = "layer3_nominatim"
+            elif nom_results == []:
+                layer_label = "no_location_not_found"
+
+        # Jika koordinat Nominatim berjarak <= 250 m dari pin OSM bernama mirip, gabung saja (tanpa duplikat)
+        if matched_lat is not None and matched_lng is not None:
+            near_osm_idx = next(
+                (
+                    idx for idx, c in enumerate(working)
+                    if not c.get("is_previous_sponsor")
+                    and c.get("lat") is not None and c.get("lng") is not None
+                    and _brand_names_match(sp_name, str(c.get("name") or "")) >= 0.80
+                    and haversine_km(matched_lat, matched_lng, float(c["lat"]), float(c["lng"])) <= 0.25
+                ),
+                None,
+            )
+            if near_osm_idx is not None:
+                working[near_osm_idx] = _apply_prev_sponsor_overlay(
+                    working[near_osm_idx], sp, "layer1_osm_merge", True, valuation_result, matched_addr
+                )
+                cache[sp_key] = {
+                    "candidate": working[near_osm_idx],
+                    "layer": "layer1_osm_merge",
+                    "has_location": True,
+                    "matched_address": matched_addr,
+                }
+                notes.append(f"{sp_name}: alamat cocok & digabung ke pin OSM '{working[near_osm_idx]['name']}'")
+                continue
+
+        # Simpan/upsert PREV-... ke Supabase agar UUID & foreign key Tahap 4 sah
+        has_loc = matched_lat is not None and matched_lng is not None
+        db_record, _ = _build_prev_db_record(sp, city, matched_lat, matched_lng)
+        saved_row = _upsert_prev_brand_to_db(db_record, center_lat, center_lng)
+        if has_loc:
+            saved_row = {**saved_row, "lat": matched_lat, "lng": matched_lng}
+        cand = _build_candidate_from_row(
+            saved_row, center_lat, center_lng, audience_summary,
+            valuation_result, target_categories, radius_meters,
+            has_location=has_loc,
+            data_origin="previous_sponsor_geocoded" if has_loc else "previous_sponsor_manual",
+        )
+        _attach_or_merge_candidate(cand, sp, layer_label, has_loc, matched_addr)
+        cache[sp_key] = {
+            "candidate": cand,
+            "layer": layer_label,
+            "has_location": has_loc,
+            "matched_address": matched_addr,
+        }
+        status_txt = "terpetakan via Nominatim" if has_loc else f"tanpa pin peta ({layer_label})"
+        notes.append(f"{sp_name}: {status_txt}")
+
+    working.sort(
+        key=lambda b: (
+            not bool(b.get("is_previous_sponsor", False)),
+            -float(b["fit_score"]),
+            float(b["distance_km"]) if b.get("distance_km") is not None else 9999.0,
+            str(b["brand_code"]),
+        )
+    )
+    return working, detect_conflict_groups(working), notes
 
 
 # ---------------------------------------------------------------------
