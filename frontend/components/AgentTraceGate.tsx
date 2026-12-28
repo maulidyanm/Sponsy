@@ -86,6 +86,7 @@ export interface AgentTraceGateProps {
   eventName?: string | null;
   eventCity?: string | null;
   targetFund?: number | null;
+  initialRunData?: LiveAgentRunResponse | null;
   onRunCreated?: (runId: string) => void;
   onApproved?: (payload: ApprovedShortlistPayload) => void;
   onNextStep?: () => void;
@@ -125,7 +126,7 @@ interface LiveAgentBundle {
   fit_score?: number;
 }
 
-interface LiveAgentRunResponse {
+export interface LiveAgentRunResponse {
   run_id?: string;
   status?: string;
   previous_run_id?: string;
@@ -148,6 +149,13 @@ interface LiveAgentRunResponse {
     status?: string;
     replan_count?: number;
     search_radius_meters?: number;
+    is_exclusive?: boolean; 
+    include_coupon_default?: boolean;
+    include_coupon?: boolean;
+    approved_brand_ids?: string[] | null;
+    resolved_conflict_winner_id?: string | null;
+    approved_at?: string | null;
+    updated_at?: string | null;
     audience_summary?: { total_attendees?: number };
     valuation_result?: {
       applied_pricing?: {
@@ -685,6 +693,10 @@ function mapLiveResponseToGateState(data: LiveAgentRunResponse): {
   });
 
   const runStatus = (run.status || data.status || "").toUpperCase();
+  const isApprovedStatus =
+    runStatus === "COMPLETED" || runStatus === "APPROVED_DISPATCHING";
+  const isRunningStatus =
+    runStatus === "RUNNING" || runStatus === "REPLANNING";
   const nodes: AgentPipelineNode[] = [
     {
       id: "node-1",
@@ -731,18 +743,24 @@ function mapLiveResponseToGateState(data: LiveAgentRunResponse): {
       id: "node-6",
       code: "06",
       title: "HITL Gate",
-      subtitle:
-        runStatus === "COMPLETED"
-          ? "Disetujui panitia"
-          : runStatus === "FAILED"
-            ? "Gagal"
+      subtitle: isApprovedStatus
+        ? "Disetujui panitia"
+        : runStatus === "FAILED"
+          ? "Gagal"
+          : isRunningStatus
+            ? "Sedang berjalan..."
             : "Menunggu keputusan panitia",
-      durationLabel: runStatus === "COMPLETED" ? "Selesai" : "Tertahan",
-      status:
-        runStatus === "COMPLETED"
-          ? "approved"
-          : runStatus === "FAILED"
-            ? "rejected"
+      durationLabel: isApprovedStatus
+        ? "Selesai"
+        : isRunningStatus
+          ? "Aktif"
+          : "Tertahan",
+      status: isApprovedStatus
+        ? "approved"
+        : runStatus === "FAILED"
+          ? "rejected"
+          : isRunningStatus
+            ? "running"
             : "waiting_hitl",
     },
   ];
@@ -757,6 +775,89 @@ function mapLiveResponseToGateState(data: LiveAgentRunResponse): {
   };
 
   return { nodes, trace, candidates, meta, runStatus };
+}
+
+function resolveCouponFlag(data: LiveAgentRunResponse): boolean {
+  if (typeof data.run?.include_coupon === "boolean") {
+    return data.run.include_coupon;
+  }
+  if (typeof data.run?.include_coupon_default === "boolean") {
+    return data.run.include_coupon_default;
+  }
+  const bundleFlag = data.bundles?.find(
+    (b) => typeof b.include_coupon === "boolean",
+  )?.include_coupon;
+  return typeof bundleFlag === "boolean" ? bundleFlag : true;
+}
+
+export function resolveExclusivityFlag(data: LiveAgentRunResponse): boolean {
+  if (typeof data.run?.is_exclusive === "boolean") {
+    return data.run.is_exclusive;
+  }
+  return Boolean(data.bundles?.some((b) => b.is_exclusive === true));
+}
+
+function resolveApprovedWinnerId(
+  data: LiveAgentRunResponse,
+  candidates: HitlCandidate[],
+): string | null {
+  if (data.run?.resolved_conflict_winner_id) {
+    return data.run.resolved_conflict_winner_id;
+  }
+  const approvedSet = new Set(data.run?.approved_brand_ids ?? []);
+  if (approvedSet.size === 0) return null;
+  const winner = candidates.find(
+    (c) => c.has_conflict && approvedSet.has(c.id),
+  );
+  return winner?.id ?? null;
+}
+
+export function buildApprovedPayloadFromAgentRun(
+  data: LiveAgentRunResponse,
+): ApprovedShortlistPayload | null {
+  const mapped = mapLiveResponseToGateState(data);
+  if (
+    mapped.runStatus !== "APPROVED_DISPATCHING" &&
+    mapped.runStatus !== "COMPLETED"
+  ) {
+    return null;
+  }
+
+  const resolvedRunId = data.run_id ?? data.run?.id;
+  if (!resolvedRunId) return null;
+
+  const approvedIds = new Set(data.run?.approved_brand_ids ?? []);
+  const winnerId = resolveApprovedWinnerId(data, mapped.candidates);
+
+  let approvedCandidates: HitlCandidate[];
+  if (approvedIds.size > 0) {
+    approvedCandidates = mapped.candidates
+      .filter((c) => approvedIds.has(c.id))
+      .sort((a, b) => b.fit_score - a.fit_score);
+  } else {
+    const nonConflict = mapped.candidates.filter((c) => !c.has_conflict);
+    const conflictPick =
+      mapped.candidates.find((c) => c.has_conflict && c.id === winnerId) ??
+      mapped.candidates.find((c) => c.has_conflict && c.recommended) ??
+      mapped.candidates.find((c) => c.has_conflict);
+    approvedCandidates = (
+      conflictPick ? [...nonConflict, conflictPick] : nonConflict
+    ).sort((a, b) => b.fit_score - a.fit_score);
+  }
+
+  const rawTs = data.run?.approved_at ?? data.run?.updated_at;
+  const approvedAt = rawTs
+    ? new Date(rawTs).toLocaleTimeString("id-ID", { hour12: false })
+    : resolvedRunId;
+
+  return {
+    runId: resolvedRunId,
+    includeCoupon: resolveCouponFlag(data),
+    includeExclusivity: resolveExclusivityFlag(data),
+    resolvedConflictWinnerId: winnerId,
+    approvedCandidates,
+    approvedAt,
+  };
 }
 
 async function readApiErrorDetail(
@@ -893,6 +994,7 @@ export default function AgentTraceGate({
   eventName = null,
   eventCity = null,
   targetFund = null,
+  initialRunData = null,
   onRunCreated,
   onApproved,
   onNextStep,
@@ -901,33 +1003,89 @@ export default function AgentTraceGate({
   const baseUrl = apiBaseUrl.replace(/\/$/, "");
   const replayTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const [isLoaded, setIsLoaded] = useState(false);
+  const initialHydrated = useMemo(
+    () => (initialRunData ? mapLiveResponseToGateState(initialRunData) : null),
+    [initialRunData],
+  );
+  const initialApprovedIds = useMemo(
+    () => new Set(initialRunData?.run?.approved_brand_ids ?? []),
+    [initialRunData],
+  );
+
+  const [isLoaded, setIsLoaded] = useState(() => Boolean(initialHydrated));
   const [isPreview, setIsPreview] = useState(false);
-  const [activeRunId, setActiveRunId] = useState<string | null>(runId);
+  const [activeRunId, setActiveRunId] = useState<string | null>(
+    () => initialRunData?.run_id ?? initialRunData?.run?.id ?? runId,
+  );
+  const [hydratedRunStatus, setHydratedRunStatus] = useState<string | null>(
+    () => (initialHydrated ? initialHydrated.runStatus || null : null),
+  );
   const [gateStatus, setGateStatus] = useState<
     "idle" | "waiting_hitl" | "approved" | "rejected"
-  >("idle");
+  >(() => {
+    if (!initialHydrated) return "idle";
+    if (
+      initialHydrated.runStatus === "COMPLETED" ||
+      initialHydrated.runStatus === "APPROVED_DISPATCHING"
+    ) {
+      return "approved";
+    }
+    if (initialHydrated.runStatus === "FAILED") return "rejected";
+    return "waiting_hitl";
+  });
   const [isReplaying, setIsReplaying] = useState(false);
   const [isCallingApi, setIsCallingApi] = useState(false);
 
-  const [nodes, setNodes] = useState<AgentPipelineNode[]>(INITIAL_DEMO_NODES);
-  const [trace, setTrace] = useState<AgentTraceEntry[]>(INITIAL_DEMO_TRACE);
-  const [candidates, setCandidates] = useState<HitlCandidate[]>([]);
-  const [liveMeta, setLiveMeta] = useState<LiveRunMeta>(DEMO_META);
+  const [nodes, setNodes] = useState<AgentPipelineNode[]>(
+    () => initialHydrated?.nodes ?? INITIAL_DEMO_NODES,
+  );
+  const [trace, setTrace] = useState<AgentTraceEntry[]>(
+    () => initialHydrated?.trace ?? INITIAL_DEMO_TRACE,
+  );
+  const [candidates, setCandidates] = useState<HitlCandidate[]>(
+    () => initialHydrated?.candidates ?? [],
+  );
+  const [liveMeta, setLiveMeta] = useState<LiveRunMeta>(
+    () => initialHydrated?.meta ?? DEMO_META,
+  );
 
   // Parameter HITL Gate
   const [selectedConflictWinnerId, setSelectedConflictWinnerId] = useState<
     string | null
-  >(null);
-  const [includeCoupon, setIncludeCoupon] = useState(true);
-  const [includeExclusivity, setIncludeExclusivity] = useState(false);
+  >(() =>
+    initialRunData && initialHydrated
+      ? resolveApprovedWinnerId(initialRunData, initialHydrated.candidates)
+      : null,
+  );
+  const [includeCoupon, setIncludeCoupon] = useState(() =>
+    initialRunData ? resolveCouponFlag(initialRunData) : true,
+  );
+  const [includeExclusivity, setIncludeExclusivity] = useState(() =>
+    initialRunData ? resolveExclusivityFlag(initialRunData) : false,
+  );
   const [revisionNote, setRevisionNote] = useState("");
   const [showRevisionInput, setShowRevisionInput] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(() => {
+    if (!initialRunData || !initialHydrated) return null;
+    const rid =
+      initialRunData.run_id ?? initialRunData.run?.id ?? runId ?? "-";
+    const st = initialHydrated.runStatus || "UNKNOWN";
+    if (st === "COMPLETED" || st === "APPROVED_DISPATCHING") {
+      return `Riwayat run ${rid} dimuat (status: ${st} — tampilan read-only).`;
+    }
+    if (st === "AWAITING_HUMAN_AUTHORIZATION") {
+      return `Riwayat run ${rid} dimuat — masih menunggu keputusan HITL Gate.`;
+    }
+    return `Riwayat run ${rid} dimuat (status: ${st}).`;
+  });
 
   const isApprovedLocked = !isPreview && gateStatus === "approved";
+  const isApproveBlockedByStatus =
+    !isPreview &&
+    hydratedRunStatus !== null &&
+    hydratedRunStatus !== "AWAITING_HUMAN_AUTHORIZATION";
 
   useEffect(() => {
     return () => {
@@ -995,6 +1153,7 @@ export default function AgentTraceGate({
     onPreviewChange?.(true);
     setIsLoaded(true);
     setActiveRunId("demo-run-001");
+    setHydratedRunStatus(null);
     setGateStatus("waiting_hitl");
     setLiveMeta(DEMO_META);
     setCandidates(DEMO_CANDIDATES);
@@ -1052,8 +1211,10 @@ export default function AgentTraceGate({
         onRunCreated?.(resolvedRunId);
       }
       setSelectedConflictWinnerId(null);
+      setHydratedRunStatus(mapped.runStatus || null);
       setGateStatus(
-        mapped.runStatus === "COMPLETED"
+        mapped.runStatus === "COMPLETED" ||
+          mapped.runStatus === "APPROVED_DISPATCHING"
           ? "approved"
           : mapped.runStatus === "FAILED"
             ? "rejected"
@@ -1096,6 +1257,19 @@ export default function AgentTraceGate({
     !hasConflictToResolve || Boolean(selectedConflictWinnerId);
 
   const approvedShortlist = useMemo(() => {
+    if (
+      isApprovedLocked &&
+      initialApprovedIds.size > 0 &&
+      activeRunId === (initialRunData?.run_id ?? initialRunData?.run?.id)
+    ) {
+      const exactApproved = candidates.filter((c) =>
+        initialApprovedIds.has(c.id),
+      );
+      if (exactApproved.length > 0) {
+        return exactApproved.sort((a, b) => b.fit_score - a.fit_score);
+      }
+    }
+
     const chosenConflict = conflictCandidates.find(
       (c) => c.id === selectedConflictWinnerId,
     );
@@ -1109,8 +1283,13 @@ export default function AgentTraceGate({
     }
     return base.sort((a, b) => b.fit_score - a.fit_score);
   }, [
+    activeRunId,
+    candidates,
     conflictCandidates,
     hasConflictToResolve,
+    initialApprovedIds,
+    initialRunData,
+    isApprovedLocked,
     nonConflictCandidates,
     selectedConflictWinnerId,
   ]);
@@ -1190,6 +1369,7 @@ export default function AgentTraceGate({
       (c) => c.id === selectedConflictWinnerId,
     );
     setGateStatus("approved");
+    if (!isPreview) setHydratedRunStatus("APPROVED_DISPATCHING");
     setShowRevisionInput(false);
     setNodes((prev) =>
       prev.map((n) =>
@@ -1292,8 +1472,10 @@ export default function AgentTraceGate({
         setCandidates(mapped.candidates);
         setNodes(mapped.nodes);
         setTrace(mapped.trace);
+        setHydratedRunStatus(mapped.runStatus || null);
         setGateStatus(
-          mapped.runStatus === "COMPLETED"
+          mapped.runStatus === "COMPLETED" ||
+            mapped.runStatus === "APPROVED_DISPATCHING"
             ? "approved"
             : mapped.runStatus === "FAILED"
               ? "rejected"
@@ -2108,7 +2290,11 @@ export default function AgentTraceGate({
                     <button
                       type="button"
                       onClick={() => void handleApproveGate()}
-                      disabled={!isConflictResolved || isCallingApi}
+                      disabled={
+                        !isConflictResolved ||
+                        isCallingApi ||
+                        isApproveBlockedByStatus
+                      }
                       className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
                     >
                       <ShieldCheck className="h-4 w-4" />
