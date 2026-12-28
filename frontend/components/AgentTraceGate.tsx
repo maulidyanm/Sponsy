@@ -1223,7 +1223,7 @@ export default function AgentTraceGate({
       },
     ]);
     setStatusMsg(
-      `Shortlist ${approvedShortlist.length} merek disetujui! Lanjutkan ke Tab 04/ Proposal & Inbox untuk meninjau & mengirim pitch sandbox.`,
+      `Shortlist ${approvedShortlist.length} merek disetujui! Lanjutkan ke Tab 03/ Merek & Lokasi untuk meninjau rekomendasi & peta, lalu ke Tab 04/ Proposal & Inbox untuk mengirim pitch sandbox.`,
     );
 
     onApproved?.({
@@ -1594,13 +1594,13 @@ export default function AgentTraceGate({
       {/* Main Content */}
       {isLoaded && (
         <>
-          {/* 03A — Diagram 6-Node + Self-Correction Loop */}
+          {/* 02A — Diagram 6-Node + Self-Correction Loop */}
           <div className="sponsy-card rounded-2xl p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
               <div>
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
                   <span className="font-mono text-xs font-bold text-[#3B82F6]">
-                    03A
+                    02A
                   </span>
                   <span>Alur Orkestrasi 6-Node & HITL Gate</span>
                 </h2>
@@ -1759,14 +1759,14 @@ export default function AgentTraceGate({
             </div>
           </div>
 
-          {/* Bottom 2-Column Workspace: 03B Trace Log + 03C HITL Gate Controls */}
+          {/* Bottom 2-Column Workspace: 02B Trace Log + 02C HITL Gate Controls */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* LEFT — 03B Jejak Eksekusi Agen */}
+            {/* LEFT — 02B Jejak Eksekusi Agen */}
             <div className="sponsy-card flex flex-col gap-3 rounded-2xl p-4 sm:p-5 lg:col-span-5">
               <div className="flex items-center justify-between gap-2 border-b border-[#1E2230] pb-3">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
                   <span className="font-mono text-xs font-bold text-[#3B82F6]">
-                    03B
+                    02B
                   </span>
                   <span>Trace Eksekusi Agen</span>
                 </h2>
@@ -1818,12 +1818,12 @@ export default function AgentTraceGate({
               </div>
             </div>
 
-            {/* RIGHT — 03C Panel Keputusan HITL Gate */}
+            {/* RIGHT — 02C Panel Keputusan HITL Gate */}
             <div className="sponsy-card flex flex-col gap-4 rounded-2xl p-4 sm:p-5 lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2230] pb-3">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
                   <span className="font-mono text-xs font-bold text-[#3B82F6]">
-                    03C
+                    02C
                   </span>
                   <span>Keputusan HITL Gate & Opsi Paket</span>
                 </h2>
@@ -2120,7 +2120,7 @@ export default function AgentTraceGate({
                       onClick={onNextStep}
                       className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
                     >
-                      <span>Lanjut ke 04/ Proposal & Inbox</span>
+                      <span>Lanjut ke 03/ Merek & Lokasi</span>
                       <ArrowUpRight className="h-4 w-4" strokeWidth={2.5} />
                     </button>
                   )}

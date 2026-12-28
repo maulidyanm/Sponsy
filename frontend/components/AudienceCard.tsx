@@ -1690,8 +1690,8 @@ export default function AudienceCard({
                           <button
                             type="button"
                             onClick={onNextStep}
-                            title="Lanjut ke 02/ Merek & Lokasi"
-                            aria-label={`Lanjut ke Merek & Lokasi dari tier ${tier.tier_name}`}
+                            title="Lanjut ke 02/ Agen AI & Approval"
+                            aria-label={`Lanjut ke Agen AI & Approval dari tier ${tier.tier_name}`}
                             className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition hover:scale-105 ${
                               isPrimary
                                 ? "sponsy-glow-btn bg-[#C3F55B] text-[#090A0F] hover:bg-[#D4F982]"

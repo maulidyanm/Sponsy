@@ -1299,7 +1299,7 @@ export default function ProposalInbox({
           </h2>
           <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-[#94A3B8]">
             Selesaikan persetujuan di Tab{" "}
-            <span className="font-mono text-[#60A5FA]">03/ Agen AI</span> untuk
+            <span className="font-mono text-[#60A5FA]">02/ Agen AI</span> untuk
             membawa shortlist pilihanmu ke sini, atau klik{" "}
             <strong className="text-[#F8FAFC]">
               Pratinjau Demo Proposal &amp; Inbox

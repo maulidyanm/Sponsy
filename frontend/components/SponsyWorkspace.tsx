@@ -23,8 +23,8 @@ interface WorkspaceStep {
 
 const WORKSPACE_STEPS: readonly WorkspaceStep[] = [
   { id: "audiens", code: "01/", label: "Audiens & Valuasi" },
-  { id: "merek", code: "02/", label: "Merek & Lokasi" },
-  { id: "agen", code: "03/", label: "Agen AI & Approval" },
+  { id: "agen", code: "02/", label: "Agen AI & Approval" },
+  { id: "merek", code: "03/", label: "Merek & Lokasi" },
   { id: "dokumen", code: "04/", label: "Proposal & Inbox" },
 ];
 
@@ -283,22 +283,6 @@ export default function SponsyWorkspace() {
             key={`audience-${resetCounter}`}
             initialData={activeSummary}
             onEventReady={handleEventReady}
-            onNextStep={() => setActiveStep("merek")}
-            onPreviewChange={handlePreviewChange}
-          />
-        )}
-        {activeStep === "merek" && (
-          <BrandCompare
-            key={`brand-${resetCounter}`}
-            runId={activeRunId}
-            eventCity={activeSummary?.event.city ?? null}
-            eventCategories={activeSummary?.event.target_categories ?? []}
-            targetFund={activeSummary?.event.target_fund ?? null}
-            venueLat={activeSummary?.event.venue_lat ?? null}
-            venueLng={activeSummary?.event.venue_lng ?? null}
-            venueName={activeSummary?.event.venue_name ?? null}
-            initialData={activeMatch}
-            onMatchReady={handleMatchReady}
             onNextStep={() => setActiveStep("agen")}
             onPreviewChange={handlePreviewChange}
           />
@@ -313,10 +297,26 @@ export default function SponsyWorkspace() {
             targetFund={activeSummary?.event.target_fund ?? null}
             onRunCreated={handleRunCreated}
             onApproved={handleApproved}
-            onNextStep={() => setActiveStep("dokumen")}
+            onNextStep={() => setActiveStep("merek")}
             onPreviewChange={handlePreviewChange}
           />
         </div>
+        {activeStep === "merek" && (
+          <BrandCompare
+            key={`brand-${resetCounter}`}
+            runId={activeRunId}
+            eventCity={activeSummary?.event.city ?? null}
+            eventCategories={activeSummary?.event.target_categories ?? []}
+            targetFund={activeSummary?.event.target_fund ?? null}
+            venueLat={activeSummary?.event.venue_lat ?? null}
+            venueLng={activeSummary?.event.venue_lng ?? null}
+            venueName={activeSummary?.event.venue_name ?? null}
+            initialData={activeMatch}
+            onMatchReady={handleMatchReady}
+            onNextStep={() => setActiveStep("dokumen")}
+            onPreviewChange={handlePreviewChange}
+          />
+        )}
         {activeStep === "dokumen" && (
           <ProposalInbox
             key={`inbox-${resetCounter}-${approvedPayload?.approvedAt ?? "init"}`}
