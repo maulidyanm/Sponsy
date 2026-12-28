@@ -1777,7 +1777,7 @@ export default function AgentTraceGate({
       {isLoaded && (
         <>
           {/* 02A — Diagram 6-Node + Self-Correction Loop */}
-          <div className="sponsy-card rounded-2xl p-4 sm:p-5">
+          <div className="sponsy-card @container rounded-2xl p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
               <div>
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
@@ -1824,27 +1824,30 @@ export default function AgentTraceGate({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 @4xl:gap-2.5">
               {nodes.map((node, index) => {
                 const Icon = getNodeIcon(node.code, node.status);
                 const styles = getNodeStyles(node.status);
                 const isLast = index === nodes.length - 1;
 
                 return (
-                  <div key={node.id} className="relative flex items-stretch">
+                  <div
+                    key={node.id}
+                    className="relative flex min-w-0 items-stretch"
+                  >
                     <div
-                      className={`flex w-full flex-col justify-between rounded-xl border p-3.5 transition ${styles.card}`}
+                      className={`flex w-full min-w-0 flex-col justify-between rounded-xl border p-2.5 transition @4xl:p-3.5 ${styles.card}`}
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold text-[#94A3B8]">
+                      <div className="min-w-0">
+                        <div className="flex items-center justify-between gap-1 @4xl:gap-2">
+                          <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap font-mono text-[9px] font-bold text-[#94A3B8] @4xl:gap-1.5 @4xl:text-[10px]">
                             <span
-                              className={`h-1.5 w-1.5 rounded-full ${styles.dot}`}
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${styles.dot}`}
                             />
                             NODE {node.code}
                           </span>
                           <Icon
-                            className={`h-3.5 w-3.5 ${
+                            className={`h-3 w-3 shrink-0 @4xl:h-3.5 @4xl:w-3.5 ${
                               node.status === "waiting_hitl" ||
                               node.status === "replan"
                                 ? "text-[#FBBF24]"
@@ -1857,21 +1860,21 @@ export default function AgentTraceGate({
                             }`}
                           />
                         </div>
-                        <h3 className="mt-2.5 text-xs font-semibold text-[#F8FAFC]">
+                        <h3 className="mt-2 text-[11px] font-semibold leading-tight text-[#F8FAFC] @4xl:mt-2.5 @4xl:text-xs">
                           {node.title}
                         </h3>
-                        <p className="mt-1 text-[10px] leading-relaxed text-[#94A3B8]">
+                        <p className="mt-1 text-[9.5px] leading-snug text-[#94A3B8] @4xl:text-[10px] @4xl:leading-relaxed">
                           {node.subtitle}
                         </p>
                       </div>
 
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#1E2230]/80 pt-2">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 border-t border-[#1E2230]/80 pt-2 @4xl:mt-3 @4xl:gap-2">
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${styles.badge}`}
+                          className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[8.5px] font-bold @4xl:px-2 @4xl:text-[9px] ${styles.badge}`}
                         >
                           {styles.badgeText}
                         </span>
-                        <span className="font-mono text-[10px] tabular-nums text-[#64748B]">
+                        <span className="whitespace-nowrap font-mono text-[9px] tabular-nums text-[#64748B] @4xl:text-[10px]">
                           {node.durationLabel}
                         </span>
                       </div>
@@ -1879,7 +1882,7 @@ export default function AgentTraceGate({
 
                     {!isLast && (
                       <ArrowRight
-                        className="pointer-events-none absolute -right-2.5 top-1/2 z-10 hidden h-3.5 w-3.5 -translate-y-1/2 text-[#334155] xl:block"
+                        className="pointer-events-none absolute -right-2.5 top-1/2 z-10 hidden h-3 w-3 -translate-y-1/2 text-[#334155] lg:block @4xl:-right-3 @4xl:h-3.5 @4xl:w-3.5"
                         aria-hidden="true"
                       />
                     )}
