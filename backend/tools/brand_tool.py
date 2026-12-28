@@ -343,9 +343,8 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 
 def _canonical_category(category: str) -> str:
-    key = category.strip().lower()
+    key = " ".join(category.strip().lower().split())
     return CANONICAL_CATEGORY_NAMES.get(key, category.strip() or "F&B")
-
 
 def _make_cache_key(
     city: str,
@@ -493,9 +492,13 @@ def _is_real_osm_point(point: dict[str, Any]) -> bool:
 
 
 def _infer_sub_category(category: str, tag: str, name: str) -> str:
-    cat_low = category.strip().lower()
+    cat_low = " ".join(category.strip().lower().split())
     tag_low = tag.strip().lower()
     name_low = name.strip().lower()
+
+    def _has_word(keywords: tuple[str, ...]) -> bool:
+        pattern = r"\b(?:" + "|".join(re.escape(k) for k in keywords) + r")\b"
+        return bool(re.search(pattern, name_low))
 
     if cat_low == "f&b":
         if any(
@@ -511,8 +514,8 @@ def _infer_sub_category(category: str, tag: str, name: str) -> str:
             kw in name_low for kw in ("bakery", "roti", "pastry", "cake")
         ):
             return "bakery_artisan"
-        if tag_low in ("beverages", "juice") or any(
-            kw in name_low for kw in ("boba", "es teh", "teh ", "tea ", "jus ", "juice", "susu ")
+        if tag_low in ("beverages", "juice") or _has_word(
+            ("boba", "es teh", "teh", "tea", "jus", "juice", "susu")
         ):
             return "minuman_kekinian"
         if tag_low in ("cafe", "coffee") or any(
@@ -558,14 +561,36 @@ def _infer_sub_category(category: str, tag: str, name: str) -> str:
         return "perbankan_lokal"
 
     if cat_low == "telekomunikasi":
-        if tag_low == "telecommunication" and any(
-            kw in name_low for kw in ("fiber", "wifi", "internet", "net")
+        if tag_low in ("telecommunication", "") and _has_word(
+            ("fiber", "wifi", "internet", "isp", "broadband", "net")
         ):
             return "wifi_komunitas"
         return "provider_data"
 
-    return "komunitas_kreatif"
+    if cat_low in ("otomotif", "automotive", "kendaraan", "bengkel"):
+        if tag_low in ("car_wash",) or _has_word(
+            ("cuci", "car wash", "carwash", "detailing", "coating", "salon mobil")
+        ):
+            return "cuci_detailing"
+        if tag_low in ("car_repair", "motorcycle_repair") or _has_word(
+            ("bengkel", "servis", "service", "tune up", "radiator", "modifikasi")
+        ):
+            return "bengkel_servis"
+        if tag_low in ("car_parts", "motorcycle_parts") or _has_word(
+            ("sparepart", "spare part", "onderdil", "aksesoris", "variasi", "helm", "ban", "aki", "oli")
+        ):
+            return "sparepart_otomotif"
+        if tag_low in ("car", "motorcycle") or _has_word(
+            ("dealer", "showroom", "mobil", "motor", "auto")
+        ):
+            return "dealer_kendaraan"
+        return "otomotif_umum"
 
+    # Fallback aman: jangan lempar kategori asing ke "komunitas_kreatif"
+    cat_slug = re.sub(r"[^a-z0-9]+", "_", cat_low).strip("_")
+    if not cat_slug or cat_slug in ("umum", "lainnya", "other"):
+        return "umum"
+    return f"{cat_slug}_umum"
 
 def _osm_tag_priority(category: str, tag: str) -> int:
     """Prioritaskan entitas usaha nyata (mis. bank dibanding ATM pada Fintech)."""
@@ -1216,7 +1241,11 @@ def _select_candidates_balanced(
             picked_ids.add(cid)
 
     picked.sort(
-        key=lambda b: (-float(b["fit_score"]), float(b["distance_km"]), str(b["brand_code"]))
+        key=lambda b: (
+            -float(b["fit_score"]),
+            float(b["distance_km"]) if b.get("distance_km") is not None else 9999.0,
+            str(b["brand_code"]),
+        )
     )
     return picked
 
@@ -1749,11 +1778,22 @@ def _build_prev_db_record(
 
     raw_cat = str(sponsor.get("category") or "").strip()
     category = _canonical_category(raw_cat) if raw_cat else "F&B"
-    sub_category = _infer_sub_category(category, "", name)
+
+    # Hormati sub_category eksplisit jika tersedia di input; selain itu infer seperti biasa
+    raw_sub_cat = str(sponsor.get("sub_category") or "").strip().lower()
+    sub_category = (
+        re.sub(r"[^a-z0-9]+", "_", raw_sub_cat).strip("_")
+        if raw_sub_cat
+        else _infer_sub_category(category, "", name)
+    )
     profile = SUB_CATEGORY_PROFILES.get(sub_category, DEFAULT_SUB_CATEGORY_PROFILE)
 
     hist_amount = sponsor.get("historical_amount")
-    if isinstance(hist_amount, (int, float)) and hist_amount > 0:
+    if (
+        isinstance(hist_amount, (int, float))
+        and not isinstance(hist_amount, bool)
+        and hist_amount > 0
+    ):
         budget_min = max(500_000, int(round(hist_amount * 0.8)))
         budget_max = max(budget_min, int(round(hist_amount * 1.25)))
     else:
@@ -1765,11 +1805,23 @@ def _build_prev_db_record(
     a_min_lo, a_min_hi = profile["age_min_range"]
     a_max_lo, a_max_hi = profile["age_max_range"]
     target_age_min = max(0, _det_int(digest, 4, a_min_lo, a_min_hi, step=1))
-    target_age_max = min(100, max(target_age_min, _det_int(digest, 6, a_max_lo, a_max_hi, step=1)))
+    target_age_max = min(
+        100, max(target_age_min, _det_int(digest, 6, a_max_lo, a_max_hi, step=1))
+    )
 
     email_pic = str(sponsor.get("email_pic") or "").strip()
     sandbox_email = (
-        email_pic if "@" in email_pic else f"prev-{code_hex.lower()}@sponsy-sandbox.local"
+        email_pic
+        if "@" in email_pic
+        else f"prev-{code_hex.lower()}@sponsy-sandbox.local"
+    )
+
+    # Simpan lat/lng hanya jika keduanya valid (hindari pasangan setengah NULL)
+    has_coords = (
+        isinstance(lat, (int, float))
+        and not isinstance(lat, bool)
+        and isinstance(lng, (int, float))
+        and not isinstance(lng, bool)
     )
 
     db_record = {
@@ -1778,8 +1830,8 @@ def _build_prev_db_record(
         "category": category,
         "sub_category": sub_category,
         "city": city.strip() or "Semarang",
-        "lat": float(lat) if lat is not None else None,
-        "lng": float(lng) if lng is not None else None,
+        "lat": float(lat) if has_coords else None,
+        "lng": float(lng) if has_coords else None,
         "budget_min": int(budget_min),
         "budget_max": int(budget_max),
         "target_age_min": int(target_age_min),
@@ -1795,7 +1847,43 @@ def _build_prev_db_record(
 def _upsert_prev_brand_to_db(
     db_record: dict[str, Any], fallback_lat: float, fallback_lng: float
 ) -> dict[str, Any]:
-    """Upsert PREV-... ke public.brands; otomatis tangani kolom lat/lng NOT NULL."""
+    """Upsert PREV-... ke public.brands; cegah timpa koordinat asli & bocor fallback 0 km."""
+    is_missing_coord = db_record.get("lat") is None or db_record.get("lng") is None
+
+    # Jika run ini tanpa koordinat, jangan timpa lat/lng lama yang mungkin sudah valid di DB
+    if is_missing_coord:
+        try:
+            existing_rows = (
+                _supabase_request(
+                    "GET",
+                    "brands",
+                    params={
+                        "brand_code": f"eq.{db_record['brand_code']}",
+                        "select": "id",
+                        "limit": "1",
+                    },
+                )
+                or []
+            )
+            if existing_rows and existing_rows[0].get("id"):
+                existing_id = existing_rows[0]["id"]
+                patch_record = {
+                    k: v
+                    for k, v in db_record.items()
+                    if k not in ("brand_code", "lat", "lng")
+                }
+                patched_rows = _supabase_request(
+                    "PATCH",
+                    "brands",
+                    payload=patch_record,
+                    params={"id": f"eq.{existing_id}"},
+                    prefer="return=representation",
+                )
+                if patched_rows and patched_rows[0].get("id"):
+                    return {**patched_rows[0], "lat": None, "lng": None}
+        except SupabaseError:
+            pass
+
     try:
         rows = _supabase_request(
             "POST",
@@ -1805,9 +1893,11 @@ def _upsert_prev_brand_to_db(
             prefer="resolution=merge-duplicates,return=representation",
         )
         if rows and rows[0].get("id"):
-            return rows[0]
+            return (
+                {**rows[0], "lat": None, "lng": None} if is_missing_coord else rows[0]
+            )
     except SupabaseError as exc:
-        if db_record.get("lat") is None and _is_not_null_coord_error(exc):
+        if is_missing_coord and _is_not_null_coord_error(exc):
             safe_record = {**db_record, "lat": fallback_lat, "lng": fallback_lng}
             rows = _supabase_request(
                 "POST",
@@ -1817,9 +1907,11 @@ def _upsert_prev_brand_to_db(
                 prefer="resolution=merge-duplicates,return=representation",
             )
             if rows and rows[0].get("id"):
-                return rows[0]
+                return {**rows[0], "lat": None, "lng": None}
         raise
-    raise RuntimeError(f"Upsert sponsor lama '{db_record['name']}' tidak mengembalikan UUID.")
+    raise RuntimeError(
+        f"Upsert sponsor lama '{db_record['name']}' tidak mengembalikan UUID."
+    )
 
 
 def _apply_prev_sponsor_overlay(
@@ -1881,10 +1973,16 @@ def _build_candidate_from_row(
     has_location: bool,
     data_origin: str,
 ) -> dict[str, Any]:
-    if has_location and row.get("lat") is not None and row.get("lng") is not None:
+    effective_has_location = bool(
+        has_location and row.get("lat") is not None and row.get("lng") is not None
+    )
+
+    if effective_has_location:
         lat_out: float | None = float(row["lat"])
         lng_out: float | None = float(row["lng"])
-        dist_km: float | None = round(haversine_km(center_lat, center_lng, lat_out, lng_out), 2)
+        dist_km: float | None = round(
+            haversine_km(center_lat, center_lng, lat_out, lng_out), 2
+        )
         score_dist = dist_km
     else:
         lat_out, lng_out, dist_km = None, None, None
@@ -1897,7 +1995,7 @@ def _build_candidate_from_row(
         distance_km=score_dist,
         radius_meters=radius_meters,
     )
-    if not has_location:
+    if not effective_has_location:
         # Nilai jarak netral untuk brand online/tanpa alamat fisik
         old_d = breakdown.get("distance", 10.0)
         breakdown["distance"] = 7.5
@@ -1905,7 +2003,9 @@ def _build_candidate_from_row(
 
     budget_min = int(row.get("budget_min") or 0)
     budget_max = int(row.get("budget_max") or 0)
-    budget_fit, matched_tier = _evaluate_budget_fit(budget_min, budget_max, valuation_result)
+    budget_fit, matched_tier = _evaluate_budget_fit(
+        budget_min, budget_max, valuation_result
+    )
 
     return {
         "id": str(row["id"]),
@@ -1932,7 +2032,8 @@ def _build_candidate_from_row(
         "osm_tag": None,
         "fit_score": fit_score,
         "score_breakdown": breakdown,
-        "osm_verified": has_location,
+        "has_location": effective_has_location,
+        "osm_verified": effective_has_location,
     }
 
 

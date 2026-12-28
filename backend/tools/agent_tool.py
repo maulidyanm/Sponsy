@@ -162,6 +162,10 @@ class AgentApprovePayload(BaseModel):
         default=None,
         description="Opsional: UUID pemenang konflik sub_category dari HITL Gate.",
     )
+    resolved_conflict_winners: dict[str, str] = Field(
+        default_factory=dict,
+        description="Opsional: mapping sub_category -> UUID pemenang konflik dari HITL Gate.",
+    )
     include_coupon: bool | None = Field(
         default=None,
         description="Opsional: override global include_coupon untuk semua brand yang disetujui.",
@@ -2148,6 +2152,7 @@ def dispatch_sponsorship_offer(
     approved_brand_ids: list[str],
     approval_notes: str | None = None,
     resolved_conflict_winner_id: str | None = None,
+    resolved_conflict_winners: dict[str, str] | None = None,
     coupon_overrides: dict[str, bool] | None = None,
     default_include_coupon: bool | None = None,
     default_is_exclusive: bool | None = None,
@@ -2182,6 +2187,28 @@ def dispatch_sponsorship_offer(
     }
 
     if resolved_conflict_winner_id:
+            clean_winners = {
+        str(k).strip().lower(): str(v)
+        for k, v in (resolved_conflict_winners or {}).items()
+        if str(k).strip() and v
+    }
+    if clean_winners:
+        winner_labels = [
+            f"{sub_cat}: {(candidate_map.get(bid) or {}).get('name') or bid}"
+            for sub_cat, bid in clean_winners.items()
+        ]
+        logger.log(
+            phase="DISPATCH",
+            tool_name="dispatch_sponsorship_offer",
+            status="INFO",
+            message=f"Pemenang konflik dipilih EO: {'; '.join(winner_labels)}.",
+            metadata={
+                "resolved_conflict_winner_id": resolved_conflict_winner_id
+                or next(iter(clean_winners.values())),
+                "resolved_conflict_winners": clean_winners,
+            },
+        )
+    elif resolved_conflict_winner_id:
         winner_name = str(
             (candidate_map.get(resolved_conflict_winner_id) or {}).get("name")
             or resolved_conflict_winner_id
@@ -2213,15 +2240,16 @@ def dispatch_sponsorship_offer(
                 ),
             )
 
-    _update_agent_run(
-        run_id,
-        {
-            "status": "APPROVED_DISPATCHING",
-            "approved_brand_ids": valid_approved,
-            "approval_notes": approval_notes,
-            "approved_at": _now_iso(),
-        },
-    )
+    run_update_fields: dict[str, Any] = {
+        "status": "APPROVED_DISPATCHING",
+        "approved_brand_ids": valid_approved,
+        "approval_notes": approval_notes,
+        "approved_at": _now_iso(),
+    }
+    if default_is_exclusive is not None:
+        run_update_fields["is_exclusive"] = bool(default_is_exclusive)
+
+    _update_agent_run(run_id, run_update_fields)
 
     # Terapkan toggle kupon & eksklusivitas dari Approval Gate (jika ada)
     overrides = coupon_overrides or {}
@@ -2641,7 +2669,12 @@ async def parse_previous_sponsors_file(file: UploadFile = File(...)) -> dict[str
         try:
             from openpyxl import load_workbook
         except ImportError as exc:
-            raise HTTPException(status_code=503, detail="Package openpyxl belum terpasang. Jalankan pip install openpyxl.") from exc
+            raise HTTPException(
+                status_code=503,
+                detail="Package openpyxl belum terpasang. Jalankan pip install openpyxl.",
+            ) from exc
+
+        wb = None
         try:
             wb = load_workbook(BytesIO(raw_bytes), data_only=True, read_only=True)
             ws = wb.active
@@ -2653,12 +2686,22 @@ async def parse_previous_sponsors_file(file: UploadFile = File(...)) -> dict[str
             for r in row_iter:
                 if not any(cell is not None and str(cell).strip() != "" for cell in r):
                     continue
-                rows_dicts.append({headers[i]: (r[i] if i < len(r) else None) for i in range(len(headers)) if headers[i]})
-            wb.close()
+                rows_dicts.append(
+                    {
+                        headers[i]: (r[i] if i < len(r) else None)
+                        for i in range(len(headers))
+                        if headers[i]
+                    }
+                )
         except HTTPException:
             raise
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Gagal membaca file Excel: {exc}") from exc
+            raise HTTPException(
+                status_code=400, detail=f"Gagal membaca file Excel: {exc}"
+            ) from exc
+        finally:
+            if wb is not None:
+                wb.close()
 
     col_map, ignored_cols = _map_row_headers(headers)
     if "name" not in col_map:
@@ -2687,16 +2730,30 @@ async def parse_previous_sponsors_file(file: UploadFile = File(...)) -> dict[str
         raw_notes = row.get(col_map["notes"]) if "notes" in col_map else None
         email_txt = str(raw_email).strip() if raw_email is not None else ""
 
-        sponsors.append({
-            "name": name[:120],
-            "category": str(raw_cat).strip()[:60] if raw_cat is not None and str(raw_cat).strip() else None,
-            "address_hint": addr[:300] or None,
-            "historical_amount": _parse_currency_value(raw_amt),
-            "historical_tier": str(raw_tier).strip()[:80] if raw_tier is not None and str(raw_tier).strip() else None,
-            "email_pic": email_txt[:150] if "@" in email_txt else None,
-            "notes": str(raw_notes).strip()[:500] if raw_notes is not None and str(raw_notes).strip() else None,
-            "selected": True,
-        })
+        sponsors.append(
+            {
+                "name": name[:120],
+                "category": (
+                    str(raw_cat).strip()[:60]
+                    if raw_cat is not None and str(raw_cat).strip()
+                    else None
+                ),
+                "address_hint": addr[:300] or None,
+                "historical_amount": _parse_currency_value(raw_amt),
+                "historical_tier": (
+                    str(raw_tier).strip()[:80]
+                    if raw_tier is not None and str(raw_tier).strip()
+                    else None
+                ),
+                "email_pic": email_txt[:150] if "@" in email_txt else None,
+                "notes": (
+                    str(raw_notes).strip()[:500]
+                    if raw_notes is not None and str(raw_notes).strip()
+                    else None
+                ),
+                "selected": True,
+            }
+        )
 
     return {
         "file_name": file_name,
@@ -2708,6 +2765,7 @@ async def parse_previous_sponsors_file(file: UploadFile = File(...)) -> dict[str
         "warnings": warnings[:20],
         "sponsors": sponsors,
     }
+
 
 
 @router.get("/{run_id}")

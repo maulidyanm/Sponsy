@@ -86,6 +86,7 @@ export interface ApprovedShortlistPayload {
   includeCoupon: boolean;
   includeExclusivity: boolean;
   resolvedConflictWinnerId: string | null;
+  resolvedConflictWinners?: Record<string, string>;
   approvedCandidates: HitlCandidate[];
   approvedAt: string;
 }
@@ -139,6 +140,12 @@ interface LiveAgentBundle {
   has_location?: boolean;
 }
 
+interface ConflictGroupView {
+  subCategory: string;
+  candidates: HitlCandidate[];
+  recommendedId: string | null;
+}
+
 export interface LiveAgentRunResponse {
   run_id?: string;
   status?: string;
@@ -169,6 +176,7 @@ export interface LiveAgentRunResponse {
     include_coupon?: boolean;
     approved_brand_ids?: string[] | null;
     resolved_conflict_winner_id?: string | null;
+    resolved_conflict_winners?: Record<string, string> | null;
     approved_at?: string | null;
     updated_at?: string | null;
     audience_summary?: { total_attendees?: number };
@@ -204,7 +212,10 @@ export interface LiveAgentRunResponse {
     }>;
     conflict_groups?: Array<{
       sub_category?: string;
+      category?: string;
+      brand_ids?: string[];
       recommended_brand_id?: string;
+      reason?: string;
     }>;
   };
   logs?: LiveAgentLog[];
@@ -486,6 +497,41 @@ function formatSubCategory(raw: string): string {
     .join(" ");
 }
 
+function getConflictGroupKey(candidate: HitlCandidate): string {
+  return (
+    candidate.conflict_sub_category ||
+    candidate.sub_category ||
+    "kompetitor"
+  )
+    .trim()
+    .toLowerCase();
+}
+
+function buildConflictGroups(candidates: HitlCandidate[]): ConflictGroupView[] {
+  const grouped = new Map<string, HitlCandidate[]>();
+  for (const candidate of candidates) {
+    if (!candidate.has_conflict) continue;
+    const key = getConflictGroupKey(candidate);
+    const existing = grouped.get(key) ?? [];
+    existing.push(candidate);
+    grouped.set(key, existing);
+  }
+
+  const groups: ConflictGroupView[] = [];
+  for (const [subCategory, items] of grouped.entries()) {
+    if (items.length <= 1) continue;
+    const sorted = [...items].sort((a, b) => b.fit_score - a.fit_score);
+    const recommended =
+      sorted.find((item) => item.recommended) ?? sorted[0] ?? null;
+    groups.push({
+      subCategory,
+      candidates: sorted,
+      recommendedId: recommended?.id ?? null,
+    });
+  }
+  return groups;
+}
+
 function getNodeIcon(code: string, status: AgentNodeStatus) {
   if (code === "01") return Database;
   if (code === "02") return Compass;
@@ -683,7 +729,8 @@ function mapLiveResponseToGateState(data: LiveAgentRunResponse): {
       asset_value: matchedTier?.asset_value,
       has_conflict: hasConflict,
       conflict_sub_category:
-        c?.conflict_sub_category ?? (hasConflict ? c?.sub_category ?? null : null),
+        c?.conflict_sub_category ??
+        (hasConflict ? c?.sub_category ?? null : null),
       recommended: hasConflict ? recommendedIds.has(b.brand_id) : true,
       sandbox_email: c?.sandbox_email || "sponsor@example.invalid",
       is_previous_sponsor: Boolean(
@@ -829,19 +876,45 @@ export function resolveExclusivityFlag(data: LiveAgentRunResponse): boolean {
   return Boolean(data.bundles?.some((b) => b.is_exclusive === true));
 }
 
-function resolveApprovedWinnerId(
+function resolveApprovedWinners(
   data: LiveAgentRunResponse,
   candidates: HitlCandidate[],
-): string | null {
-  if (data.run?.resolved_conflict_winner_id) {
-    return data.run.resolved_conflict_winner_id;
+): Record<string, string> {
+  const groups = buildConflictGroups(candidates);
+  const winners: Record<string, string> = {};
+
+  const backendMap = data.run?.resolved_conflict_winners;
+  if (backendMap && typeof backendMap === "object") {
+    for (const g of groups) {
+      const picked = backendMap[g.subCategory];
+      if (picked && g.candidates.some((c) => c.id === picked)) {
+        winners[g.subCategory] = picked;
+      }
+    }
   }
+
   const approvedSet = new Set(data.run?.approved_brand_ids ?? []);
-  if (approvedSet.size === 0) return null;
-  const winner = candidates.find(
-    (c) => c.has_conflict && approvedSet.has(c.id),
-  );
-  return winner?.id ?? null;
+  if (approvedSet.size > 0) {
+    for (const g of groups) {
+      if (winners[g.subCategory]) continue;
+      const matched = g.candidates.find((c) => approvedSet.has(c.id));
+      if (matched) {
+        winners[g.subCategory] = matched.id;
+      }
+    }
+  }
+
+  const singleWinnerId = data.run?.resolved_conflict_winner_id;
+  if (singleWinnerId) {
+    for (const g of groups) {
+      if (winners[g.subCategory]) continue;
+      if (g.candidates.some((c) => c.id === singleWinnerId)) {
+        winners[g.subCategory] = singleWinnerId;
+      }
+    }
+  }
+
+  return winners;
 }
 
 export function buildApprovedPayloadFromAgentRun(
@@ -859,7 +932,11 @@ export function buildApprovedPayloadFromAgentRun(
   if (!resolvedRunId) return null;
 
   const approvedIds = new Set(data.run?.approved_brand_ids ?? []);
-  const winnerId = resolveApprovedWinnerId(data, mapped.candidates);
+  const winners = resolveApprovedWinners(data, mapped.candidates);
+  const winnerId =
+    data.run?.resolved_conflict_winner_id ??
+    Object.values(winners)[0] ??
+    null;
 
   let approvedCandidates: HitlCandidate[];
   if (approvedIds.size > 0) {
@@ -867,14 +944,17 @@ export function buildApprovedPayloadFromAgentRun(
       .filter((c) => approvedIds.has(c.id))
       .sort((a, b) => b.fit_score - a.fit_score);
   } else {
-    const nonConflict = mapped.candidates.filter((c) => !c.has_conflict);
-    const conflictPick =
-      mapped.candidates.find((c) => c.has_conflict && c.id === winnerId) ??
-      mapped.candidates.find((c) => c.has_conflict && c.recommended) ??
-      mapped.candidates.find((c) => c.has_conflict);
-    approvedCandidates = (
-      conflictPick ? [...nonConflict, conflictPick] : nonConflict
-    ).sort((a, b) => b.fit_score - a.fit_score);
+    const groups = buildConflictGroups(mapped.candidates);
+    const conflictMemberIds = new Set(
+      groups.flatMap((g) => g.candidates.map((c) => c.id)),
+    );
+    const base = mapped.candidates.filter((c) => !conflictMemberIds.has(c.id));
+    for (const g of groups) {
+      const pickedId = winners[g.subCategory] ?? g.recommendedId;
+      const picked = g.candidates.find((c) => c.id === pickedId);
+      if (picked) base.push(picked);
+    }
+    approvedCandidates = base.sort((a, b) => b.fit_score - a.fit_score);
   }
 
   const rawTs = data.run?.approved_at ?? data.run?.updated_at;
@@ -887,6 +967,7 @@ export function buildApprovedPayloadFromAgentRun(
     includeCoupon: resolveCouponFlag(data),
     includeExclusivity: resolveExclusivityFlag(data),
     resolvedConflictWinnerId: winnerId,
+    resolvedConflictWinners: winners,
     approvedCandidates,
     approvedAt,
   };
@@ -1012,7 +1093,10 @@ function applyDemoRevision(
 
   const radMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*km\b/);
   if (radMatch) {
-    nextRadius = Math.max(1, Math.min(50, Number(radMatch[1].replace(",", "."))));
+    nextRadius = Math.max(
+      1,
+      Math.min(50, Number(radMatch[1].replace(",", "."))),
+    );
     changes.push(`radius ${nextRadius} km`);
   }
 
@@ -1106,13 +1190,13 @@ export default function AgentTraceGate({
     () => initialHydrated?.meta ?? DEMO_META,
   );
 
-  // Parameter HITL Gate
-  const [selectedConflictWinnerId, setSelectedConflictWinnerId] = useState<
-    string | null
+  // Parameter HITL Gate — 1 pemenang per grup sub_category
+  const [selectedConflictWinners, setSelectedConflictWinners] = useState<
+    Record<string, string>
   >(() =>
     initialRunData && initialHydrated
-      ? resolveApprovedWinnerId(initialRunData, initialHydrated.candidates)
-      : null,
+      ? resolveApprovedWinners(initialRunData, initialHydrated.candidates)
+      : {},
   );
   const [includeCoupon, setIncludeCoupon] = useState(() =>
     initialRunData ? resolveCouponFlag(initialRunData) : true,
@@ -1219,7 +1303,7 @@ export default function AgentTraceGate({
     setGateStatus("waiting_hitl");
     setLiveMeta(DEMO_META);
     setCandidates(DEMO_CANDIDATES);
-    setSelectedConflictWinnerId(null);
+    setSelectedConflictWinners({});
     setIncludeCoupon(true);
     setIncludeExclusivity(false);
     startDemoReplay("waiting_hitl");
@@ -1362,7 +1446,12 @@ export default function AgentTraceGate({
       if (resolvedRunId !== "live-run") {
         onRunCreated?.(resolvedRunId);
       }
-      setSelectedConflictWinnerId(null);
+      setSelectedConflictWinners(
+        mapped.runStatus === "COMPLETED" ||
+          mapped.runStatus === "APPROVED_DISPATCHING"
+          ? resolveApprovedWinners(data, mapped.candidates)
+          : {},
+      );
       setHydratedRunStatus(mapped.runStatus || null);
       setGateStatus(
         mapped.runStatus === "COMPLETED" ||
@@ -1394,23 +1483,46 @@ export default function AgentTraceGate({
     }
   }
 
-  const conflictCandidates = useMemo(
-    () => candidates.filter((c) => c.has_conflict),
+  const conflictGroups = useMemo(
+    () => buildConflictGroups(candidates),
     [candidates],
   );
-  const nonConflictCandidates = useMemo(
-    () => candidates.filter((c) => !c.has_conflict),
-    [candidates],
+  const conflictMemberIds = useMemo(
+    () =>
+      new Set(conflictGroups.flatMap((g) => g.candidates.map((c) => c.id))),
+    [conflictGroups],
+  );
+  const autoIncludedCandidates = useMemo(
+    () => candidates.filter((c) => !conflictMemberIds.has(c.id)),
+    [candidates, conflictMemberIds],
   );
 
-  const activeConflictSubCategory =
-    conflictCandidates[0]?.conflict_sub_category ||
-    conflictCandidates[0]?.sub_category ||
-    "kompetitor";
+  const unresolvedConflictGroups = useMemo(
+    () =>
+      conflictGroups.filter((g) => {
+        const picked = selectedConflictWinners[g.subCategory];
+        return !picked || !g.candidates.some((c) => c.id === picked);
+      }),
+    [conflictGroups, selectedConflictWinners],
+  );
 
-  const hasConflictToResolve = conflictCandidates.length > 1;
-  const isConflictResolved =
-    !hasConflictToResolve || Boolean(selectedConflictWinnerId);
+  const resolvedConflictCount =
+    conflictGroups.length - unresolvedConflictGroups.length;
+  const hasConflictToResolve = conflictGroups.length > 0;
+  const isConflictResolved = unresolvedConflictGroups.length === 0;
+
+  const tentativeConflictIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const g of conflictGroups) {
+      const picked = selectedConflictWinners[g.subCategory];
+      const validPick = picked && g.candidates.some((c) => c.id === picked);
+      if (!validPick) {
+        const fallbackId = g.recommendedId ?? g.candidates[0]?.id;
+        if (fallbackId) ids.add(fallbackId);
+      }
+    }
+    return ids;
+  }, [conflictGroups, selectedConflictWinners]);
 
   const approvedShortlist = useMemo(() => {
     if (
@@ -1426,28 +1538,25 @@ export default function AgentTraceGate({
       }
     }
 
-    const chosenConflict = conflictCandidates.find(
-      (c) => c.id === selectedConflictWinnerId,
-    );
-    const base = [...nonConflictCandidates];
-    if (chosenConflict) {
-      base.push(chosenConflict);
-    } else if (hasConflictToResolve) {
-      const rec =
-        conflictCandidates.find((c) => c.recommended) ?? conflictCandidates[0];
-      if (rec) base.push(rec);
+    const base = [...autoIncludedCandidates];
+    for (const g of conflictGroups) {
+      const pickedId = selectedConflictWinners[g.subCategory];
+      const chosen =
+        g.candidates.find((c) => c.id === pickedId) ??
+        g.candidates.find((c) => c.id === g.recommendedId) ??
+        g.candidates[0];
+      if (chosen) base.push(chosen);
     }
     return base.sort((a, b) => b.fit_score - a.fit_score);
   }, [
     activeRunId,
+    autoIncludedCandidates,
     candidates,
-    conflictCandidates,
-    hasConflictToResolve,
+    conflictGroups,
     initialApprovedIds,
     initialRunData,
     isApprovedLocked,
-    nonConflictCandidates,
-    selectedConflictWinnerId,
+    selectedConflictWinners,
   ]);
 
   const effectiveTargetFund = targetFund ?? 25_000_000;
@@ -1471,15 +1580,41 @@ export default function AgentTraceGate({
       ? Math.round((projectedTotal / effectiveTargetFund) * 1000) / 10
       : 0;
 
+  function handleSelectAllRecommended() {
+    if (isApprovedLocked) return;
+    const next: Record<string, string> = {};
+    for (const g of conflictGroups) {
+      const recId = g.recommendedId ?? g.candidates[0]?.id;
+      if (recId) next[g.subCategory] = recId;
+    }
+    setSelectedConflictWinners(next);
+    setErrorMsg(null);
+    if (gateStatus === "approved") {
+      setGateStatus("waiting_hitl");
+    }
+  }
+
   async function handleApproveGate() {
     if (isApprovedLocked) return;
 
     if (!isConflictResolved) {
+      const missingList = unresolvedConflictGroups
+        .map((g) => g.subCategory)
+        .join(", ");
       setErrorMsg(
-        `Pilih salah satu kandidat pemenang pada konflik ${activeConflictSubCategory} sebelum menyetujui shortlist.`,
+        `Pilih 1 kandidat pemenang untuk setiap grup konflik (${missingList}) sebelum menyetujui shortlist.`,
       );
       return;
     }
+
+    const resolvedWinners: Record<string, string> = {};
+    for (const g of conflictGroups) {
+      const pickedId = selectedConflictWinners[g.subCategory];
+      if (pickedId && g.candidates.some((c) => c.id === pickedId)) {
+        resolvedWinners[g.subCategory] = pickedId;
+      }
+    }
+    const primaryWinnerId = Object.values(resolvedWinners)[0] ?? null;
 
     setErrorMsg(null);
     const nowTime = new Date().toLocaleTimeString("id-ID", {
@@ -1496,7 +1631,8 @@ export default function AgentTraceGate({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               approved_brand_ids: approvedShortlist.map((c) => c.id),
-              resolved_conflict_winner_id: selectedConflictWinnerId,
+              resolved_conflict_winner_id: primaryWinnerId,
+              resolved_conflict_winners: resolvedWinners,
               include_coupon: includeCoupon,
               include_exclusivity: includeExclusivity,
             }),
@@ -1521,9 +1657,16 @@ export default function AgentTraceGate({
       }
     }
 
-    const winner = conflictCandidates.find(
-      (c) => c.id === selectedConflictWinnerId,
-    );
+    const winnerSummary = conflictGroups
+      .map((g) => {
+        const picked = g.candidates.find(
+          (c) => c.id === resolvedWinners[g.subCategory],
+        );
+        return picked ? `${g.subCategory}: ${picked.name}` : null;
+      })
+      .filter(Boolean)
+      .join("; ");
+
     setGateStatus("approved");
     if (!isPreview) setHydratedRunStatus("APPROVED_DISPATCHING");
     setNodes((prev) =>
@@ -1547,9 +1690,7 @@ export default function AgentTraceGate({
         level: "success",
         title: "HITL Gate disetujui panitia",
         detail: `${approvedShortlist.length} merek dikunci${
-          winner
-            ? ` (pemenang ${activeConflictSubCategory}: ${winner.name})`
-            : ""
+          winnerSummary ? ` (pemenang ${winnerSummary})` : ""
         }. Opsi include_coupon: ${
           includeCoupon ? "AKTIF" : "NONAKTIF"
         }, eksklusivitas ${liveMeta.exclMult}x: ${
@@ -1565,7 +1706,8 @@ export default function AgentTraceGate({
       runId: activeRunId ?? "demo-run-001",
       includeCoupon,
       includeExclusivity,
-      resolvedConflictWinnerId: selectedConflictWinnerId,
+      resolvedConflictWinnerId: primaryWinnerId,
+      resolvedConflictWinners: resolvedWinners,
       approvedCandidates: approvedShortlist,
       approvedAt: nowTime,
     });
@@ -1636,7 +1778,12 @@ export default function AgentTraceGate({
 
         setActiveRunId(resolvedRunId);
         onRunCreated?.(resolvedRunId);
-        setSelectedConflictWinnerId(null);
+        setSelectedConflictWinners(
+          mapped.runStatus === "COMPLETED" ||
+            mapped.runStatus === "APPROVED_DISPATCHING"
+            ? resolveApprovedWinners(data, mapped.candidates)
+            : {},
+        );
         setLiveMeta(mapped.meta);
         setCandidates(mapped.candidates);
         setNodes(mapped.nodes);
@@ -1651,7 +1798,9 @@ export default function AgentTraceGate({
               : "waiting_hitl",
         );
 
-        if (typeof data.applied_revision?.include_coupon_default === "boolean") {
+        if (
+          typeof data.applied_revision?.include_coupon_default === "boolean"
+        ) {
           setIncludeCoupon(data.applied_revision.include_coupon_default);
         }
         if (typeof data.applied_revision?.is_exclusive === "boolean") {
@@ -1754,18 +1903,23 @@ export default function AgentTraceGate({
       ...demoRev.nextMeta,
       totalCandidates: nextCandidates.length,
     };
+    const nextGroups = buildConflictGroups(nextCandidates);
     const combinedSummary = summaryParts.join(" · ");
 
     setCandidates(nextCandidates);
     setIncludeCoupon(demoRev.nextCoupon);
     setIncludeExclusivity(demoRev.nextExclusive);
     setLiveMeta(nextMeta);
-    if (
-      selectedConflictWinnerId &&
-      !nextCandidates.some((c) => c.id === selectedConflictWinnerId)
-    ) {
-      setSelectedConflictWinnerId(null);
-    }
+    setSelectedConflictWinners((prev) => {
+      const next: Record<string, string> = {};
+      for (const g of nextGroups) {
+        const picked = prev[g.subCategory];
+        if (picked && g.candidates.some((c) => c.id === picked)) {
+          next[g.subCategory] = picked;
+        }
+      }
+      return next;
+    });
     setGateStatus("waiting_hitl");
     setNodes((prev) =>
       prev.map((n) => {
@@ -1978,7 +2132,7 @@ export default function AgentTraceGate({
                 ? "Terkunci"
                 : isConflictResolved
                   ? "Siap Kunci"
-                  : "1 Konflik"}
+                  : `${unresolvedConflictGroups.length} Konflik`}
           </p>
           <p className="mt-2 text-[11px] text-[#94A3B8]">
             {!isLoaded
@@ -1986,8 +2140,11 @@ export default function AgentTraceGate({
               : !hasConflictToResolve
                 ? "Tidak ada konflik eksklusivitas"
                 : isConflictResolved
-                  ? `Konflik ${activeConflictSubCategory} sudah ditentukan`
-                  : `Pilih 1 merek ${activeConflictSubCategory}`}
+                  ? `${conflictGroups.length} grup konflik sudah ditentukan`
+                  : `${resolvedConflictCount}/${conflictGroups.length} grup dipilih (${unresolvedConflictGroups
+                      .map((g) => g.subCategory)
+                      .slice(0, 2)
+                      .join(", ")}${unresolvedConflictGroups.length > 2 ? ", ..." : ""})`}
           </p>
         </div>
       </div>
@@ -2290,98 +2447,178 @@ export default function AgentTraceGate({
                 </span>
               </div>
 
-              {/* 1. Resolusi Konflik Eksklusivitas */}
+              {/* 1. Resolusi Konflik Eksklusivitas — dipisah per grup sub_category */}
               {hasConflictToResolve && (
-                <div className="rounded-xl border border-[#FB7185]/45 bg-[#FB7185]/[0.06] p-3.5">
-                  <div className="flex items-start gap-2 text-xs text-[#FFE4E6]">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FB7185]" />
-                    <div>
-                      <p className="font-semibold text-[#FDA4AF]">
-                        Wajib Pilih 1 Pemenang — Sub-Kategori{" "}
-                        <code className="rounded bg-[#FB7185]/15 px-1.5 py-0.5 font-mono text-[11px]">
-                          {activeConflictSubCategory}
-                        </code>
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-[#FECDD3]/90">
-                        Demi menjaga eksklusivitas kategori, hanya satu merek
-                        pada sub-kategori ini yang diteruskan ke Tab 04/
-                        Proposal & Inbox.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {conflictCandidates.map((brand) => {
-                      const chosen = selectedConflictWinnerId === brand.id;
-                      return (
+                <div className="flex flex-col gap-3">
+                  {conflictGroups.length > 1 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FB7185]/30 bg-[#FB7185]/[0.05] px-3.5 py-2 text-[11px]">
+                      <span className="font-medium text-[#FFE4E6]">
+                        Ditemukan{" "}
+                        <strong className="font-mono text-[#FDA4AF]">
+                          {conflictGroups.length} grup bentrok
+                        </strong>{" "}
+                        — pilih 1 pemenang di masing-masing sub-kategori (
+                        <span className="font-mono text-[#C3F55B]">
+                          {resolvedConflictCount}/{conflictGroups.length}
+                        </span>{" "}
+                        selesai).
+                      </span>
+                      {!isApprovedLocked && !isConflictResolved && (
                         <button
-                          key={brand.id}
                           type="button"
-                          disabled={isApprovedLocked}
-                          onClick={() => {
-                            setSelectedConflictWinnerId(brand.id);
-                            setErrorMsg(null);
-                            if (gateStatus === "approved") {
-                              setGateStatus("waiting_hitl");
-                            }
-                          }}
-                          className={`flex flex-col items-start rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-75 ${
-                            chosen
-                              ? "border-[#C3F55B] bg-[#C3F55B]/[0.09] shadow-[0_0_20px_-12px_rgba(195,245,91,0.8)]"
-                              : "border-[#272D40] bg-[#0B0D13] hover:border-[#FB7185]/60"
-                          }`}
+                          onClick={handleSelectAllRecommended}
+                          className="rounded-full border border-[#C3F55B]/45 bg-[#C3F55B]/10 px-2.5 py-1 text-[10px] font-semibold text-[#C3F55B] transition hover:bg-[#C3F55B]/20"
                         >
-                          <div className="flex w-full items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-[#F8FAFC]">
-                              {brand.name}
-                            </span>
-                            <span
-                              className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                                chosen
-                                  ? "border-[#C3F55B] bg-[#C3F55B] text-[#090A0F]"
-                                  : "border-[#334155] text-transparent"
-                              }`}
-                            >
-                              <Check className="h-3 w-3" strokeWidth={3} />
-                            </span>
-                          </div>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-[#94A3B8]">
-                            <span className="font-bold text-[#C3F55B]">
-                              Fit {formatScore(brand.fit_score)}
-                            </span>
-                            <span>·</span>
-                            <span>
-                              {formatRupiah(
-                                getDealForCandidate(
-                                  brand,
-                                  includeCoupon,
-                                  includeExclusivity,
-                                  liveMeta.exclMult,
-                                ),
-                              )}
-                            </span>
-                            {brand.recommended && (
-                              <span className="rounded bg-[#2563EB]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#93C5FD]">
-                                Rekomendasi
-                              </span>
-                            )}
-                            {brand.is_previous_sponsor && (
-                              <span className="inline-flex items-center gap-1 rounded bg-[#FBBF24]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#FDE68A]">
-                                <History className="h-2.5 w-2.5" />
-                                Sponsor Tahun Lalu
-                              </span>
-                            )}
-                            {brand.distance_km === null && (
-                              <span className="inline-flex items-center gap-1 rounded bg-[#1E2230] px-1.5 py-0.5 text-[9px] text-[#94A3B8]">
-                                <MapPinOff className="h-2.5 w-2.5" />
-                                Tanpa pin peta
-                              </span>
-                            )}
-                          </div>
+                          Pilih Semua Rekomendasi
                         </button>
-                      );
-                    })}
-                  </div>
+                      )}
+                    </div>
+                  )}
+
+                  {conflictGroups.map((group, groupIdx) => {
+                    const selectedId =
+                      selectedConflictWinners[group.subCategory] ?? null;
+                    const groupResolved =
+                      selectedId !== null &&
+                      group.candidates.some((c) => c.id === selectedId);
+
+                    return (
+                      <div
+                        key={group.subCategory}
+                        className={`rounded-xl border p-3.5 transition ${
+                          groupResolved
+                            ? "border-[#C3F55B]/40 bg-[#C3F55B]/[0.04]"
+                            : "border-[#FB7185]/45 bg-[#FB7185]/[0.06]"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex items-start gap-2 text-xs text-[#FFE4E6]">
+                            <AlertTriangle
+                              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                                groupResolved
+                                  ? "text-[#C3F55B]"
+                                  : "text-[#FB7185]"
+                              }`}
+                            />
+                            <div>
+                              <p
+                                className={`font-semibold ${
+                                  groupResolved
+                                    ? "text-[#E5FBB3]"
+                                    : "text-[#FDA4AF]"
+                                }`}
+                              >
+                                {conflictGroups.length > 1
+                                  ? `Grup ${groupIdx + 1}/${conflictGroups.length} · `
+                                  : ""}
+                                Wajib Pilih 1 Pemenang — Sub-Kategori{" "}
+                                <code className="rounded bg-[#FB7185]/15 px-1.5 py-0.5 font-mono text-[11px] text-[#FDA4AF]">
+                                  {group.subCategory}
+                                </code>
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-[#FECDD3]/90">
+                                {group.candidates.length} merek saling bersaing.
+                                Hanya satu merek pada sub-kategori ini yang
+                                diteruskan ke Tab 04/ Proposal & Inbox.
+                              </p>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                              groupResolved
+                                ? "bg-[#C3F55B]/20 text-[#C3F55B] ring-1 ring-[#C3F55B]/40"
+                                : "bg-[#FB7185]/20 text-[#FDA4AF] ring-1 ring-[#FB7185]/40"
+                            }`}
+                          >
+                            {groupResolved ? "Terpilih" : "Perlu Dipilih"}
+                          </span>
+                        </div>
+
+                        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {group.candidates.map((brand) => {
+                            const chosen = selectedId === brand.id;
+                            const noLocation =
+                              brand.distance_km === null ||
+                              brand.has_location === false;
+                            return (
+                              <button
+                                key={brand.id}
+                                type="button"
+                                disabled={isApprovedLocked}
+                                onClick={() => {
+                                  setSelectedConflictWinners((prev) => ({
+                                    ...prev,
+                                    [group.subCategory]: brand.id,
+                                  }));
+                                  setErrorMsg(null);
+                                  if (gateStatus === "approved") {
+                                    setGateStatus("waiting_hitl");
+                                  }
+                                }}
+                                className={`flex flex-col items-start rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-75 ${
+                                  chosen
+                                    ? "border-[#C3F55B] bg-[#C3F55B]/[0.09] shadow-[0_0_20px_-12px_rgba(195,245,91,0.8)]"
+                                    : "border-[#272D40] bg-[#0B0D13] hover:border-[#FB7185]/60"
+                                }`}
+                              >
+                                <div className="flex w-full items-center justify-between gap-2">
+                                  <span className="text-xs font-semibold text-[#F8FAFC]">
+                                    {brand.name}
+                                  </span>
+                                  <span
+                                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                      chosen
+                                        ? "border-[#C3F55B] bg-[#C3F55B] text-[#090A0F]"
+                                        : "border-[#334155] text-transparent"
+                                    }`}
+                                  >
+                                    <Check
+                                      className="h-3 w-3"
+                                      strokeWidth={3}
+                                    />
+                                  </span>
+                                </div>
+                                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-[#94A3B8]">
+                                  <span className="font-bold text-[#C3F55B]">
+                                    Fit {formatScore(brand.fit_score)}
+                                  </span>
+                                  <span>·</span>
+                                  <span>
+                                    {formatRupiah(
+                                      getDealForCandidate(
+                                        brand,
+                                        includeCoupon,
+                                        includeExclusivity,
+                                        liveMeta.exclMult,
+                                      ),
+                                    )}
+                                  </span>
+                                  {brand.recommended && (
+                                    <span className="rounded bg-[#2563EB]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#93C5FD]">
+                                      Rekomendasi
+                                    </span>
+                                  )}
+                                  {brand.is_previous_sponsor && (
+                                    <span className="inline-flex items-center gap-1 rounded bg-[#FBBF24]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#FDE68A]">
+                                      <History className="h-2.5 w-2.5" />
+                                      Sponsor Tahun Lalu
+                                    </span>
+                                  )}
+                                  {noLocation && (
+                                    <span className="inline-flex items-center gap-1 rounded bg-[#1E2230] px-1.5 py-0.5 text-[9px] text-[#94A3B8]">
+                                      <MapPinOff className="h-2.5 w-2.5" />
+                                      Tanpa pin peta
+                                    </span>
+                                  )}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -2479,7 +2716,12 @@ export default function AgentTraceGate({
                   ) : (
                     approvedShortlist.map((brand) => {
                       const isTentativeConflict =
-                        brand.has_conflict && !selectedConflictWinnerId;
+                        !isApprovedLocked && tentativeConflictIds.has(brand.id);
+                      const isSingletonConflict =
+                        brand.has_conflict && !conflictMemberIds.has(brand.id);
+                      const noLocation =
+                        brand.distance_km === null ||
+                        brand.has_location === false;
                       return (
                         <div
                           key={brand.id}
@@ -2499,11 +2741,15 @@ export default function AgentTraceGate({
                                 Sponsor Tahun Lalu
                               </span>
                             )}
-                            {(brand.distance_km === null ||
-                              brand.has_location === false) && (
+                            {noLocation && (
                               <span className="ml-2 inline-flex items-center gap-1 rounded bg-[#1E2230] px-1.5 py-0.5 font-mono text-[9px] text-[#94A3B8]">
                                 <MapPinOff className="h-2.5 w-2.5" />
                                 Tanpa lokasi peta
+                              </span>
+                            )}
+                            {isSingletonConflict && (
+                              <span className="ml-2 rounded bg-[#FB7185]/10 px-1.5 py-0.5 font-mono text-[9px] text-[#FDA4AF]">
+                                Pesaing di luar shortlist
                               </span>
                             )}
                             {isTentativeConflict && (
