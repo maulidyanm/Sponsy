@@ -58,6 +58,15 @@ export interface ProposalThread {
   messages: InboxMessage[];
 }
 
+export interface HydratedProposalSnapshot {
+  proposalId: string;
+  brandCode: string;
+  status: ProposalStatus;
+  subject?: string | null;
+  body?: string | null;
+  messages: InboxMessage[];
+}
+
 export interface ProposalInboxProps {
   apiBaseUrl?: string;
   runId?: string | null;
@@ -67,6 +76,7 @@ export interface ProposalInboxProps {
   approvedCandidates?: HitlCandidate[] | null;
   includeCoupon?: boolean;
   includeExclusivity?: boolean;
+  initialHydratedProposals?: HydratedProposalSnapshot[] | null;
   onPreviewChange?: (active: boolean) => void;
 }
 
@@ -685,6 +695,7 @@ export default function ProposalInbox({
   approvedCandidates = null,
   includeCoupon = true,
   includeExclusivity = false,
+  initialHydratedProposals = null,
   onPreviewChange,
 }: ProposalInboxProps) {
   const baseUrl = apiBaseUrl.replace(/\/$/, "");
@@ -693,22 +704,47 @@ export default function ProposalInbox({
   const effectiveTargetFund = targetFund ?? 25_000_000;
 
   const initialSource = useMemo(() => {
-    if (approvedCandidates && approvedCandidates.length > 0) {
-      return buildThreadsFromCandidates(
-        approvedCandidates,
-        effectiveEventName,
-        effectiveEventCity,
-        includeCoupon,
-        includeExclusivity,
-      );
+    if (!approvedCandidates || approvedCandidates.length === 0) {
+      return [];
     }
-    return [];
+
+    const baseThreads = buildThreadsFromCandidates(
+      approvedCandidates,
+      effectiveEventName,
+      effectiveEventCity,
+      includeCoupon,
+      includeExclusivity,
+    );
+
+    if (!initialHydratedProposals || initialHydratedProposals.length === 0) {
+      return baseThreads;
+    }
+
+    const hydratedByBrand = new Map(
+      initialHydratedProposals.map((item) => [
+        item.brandCode.trim().toUpperCase(),
+        item,
+      ]),
+    );
+
+    return baseThreads.map((thread) => {
+      const saved = hydratedByBrand.get(thread.brandCode.trim().toUpperCase());
+      if (!saved) return thread;
+      return {
+        ...thread,
+        status: saved.status,
+        subject: saved.subject?.trim() ? saved.subject : thread.subject,
+        body: saved.body?.trim() ? saved.body : thread.body,
+        messages: saved.messages,
+      };
+    });
   }, [
     approvedCandidates,
     effectiveEventCity,
     effectiveEventName,
     includeCoupon,
     includeExclusivity,
+    initialHydratedProposals,
   ]);
 
   const [threads, setThreads] = useState<ProposalThread[]>(initialSource);
@@ -720,7 +756,12 @@ export default function ProposalInbox({
   const [isSending, setIsSending] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(() => {
+    if (initialHydratedProposals && initialHydratedProposals.length > 0) {
+      return `Memuat ${initialHydratedProposals.length} proposal & status inbox tersimpan dari Supabase.`;
+    }
+    return null;
+  });
 
   // State Modal Preview PDF (Tema Formal saja + direct download .pdf)
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
@@ -1299,7 +1340,7 @@ export default function ProposalInbox({
           </h2>
           <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-[#94A3B8]">
             Selesaikan persetujuan di Tab{" "}
-            <span className="font-mono text-[#60A5FA]">03/ Agen AI</span> untuk
+            <span className="font-mono text-[#60A5FA]">02/ Agen AI</span> untuk
             membawa shortlist pilihanmu ke sini, atau klik{" "}
             <strong className="text-[#F8FAFC]">
               Pratinjau Demo Proposal &amp; Inbox

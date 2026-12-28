@@ -104,7 +104,7 @@ export interface BrandMatchResponse {
 export interface BrandCompareProps {
   /** URL backend FastAPI (default NEXT_PUBLIC_API_URL atau localhost:8000) */
   apiBaseUrl?: string;
-  /** Run ID live dari Modul 03 */
+  /** ID run aktif dari Modul 02 (Agen AI & Approval) */
   runId?: string | null;
   /** Konteks kota & kategori acara dari Modul 01 */
   eventCity?: string | null;
@@ -118,7 +118,7 @@ export interface BrandCompareProps {
   initialData?: BrandMatchResponse | null;
   /** Dipanggil saat data live (non-pratinjau) berhasil dimuat */
   onMatchReady?: (data: BrandMatchResponse) => void;
-  /** Dipanggil saat pengguna klik lanjut ke Modul 03 */
+ /** Callback untuk lanjut ke Modul 04 (Proposal & Inbox) */
   onNextStep?: () => void;
   /** Memberi tahu header SponsyWorkspace saat mode pratinjau aktif/nonaktif */
   onPreviewChange?: (active: boolean) => void;
@@ -745,7 +745,7 @@ export default function BrandCompare({
   async function handleRefreshLive() {
     if (!hasLiveRun) {
       setErrorMsg(
-        "Belum ada run_id live dari Modul 03. Jalankan agen AI terlebih dahulu atau gunakan Pratinjau Demo.",
+        "Belum ada run_id live dari Modul 02. Jalankan agen AI terlebih dahulu atau gunakan Pratinjau Demo.",
       );
       return;
     }
@@ -773,7 +773,7 @@ export default function BrandCompare({
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : "Gagal memuat kandidat live dari backend Modul 02.",
+          : "Gagal memuat kandidat live dari backend Modul 03.",
       );
     } finally {
       setIsLoadingLive(false);
@@ -908,7 +908,7 @@ export default function BrandCompare({
 
   const geoBadge = getGeoBadgeMeta(matchData?.geo_source);
 
-  // Hitung nilai terbaik per baris untuk highlight Acid Lime pada matriks 02C
+  // Hitung nilai terbaik per baris untuk highlight Acid Lime pada matriks 03C
   const bestValues = useMemo(() => {
     if (comparedBrands.length === 0) return null;
     return {
@@ -1069,7 +1069,7 @@ export default function BrandCompare({
             <span className="font-mono text-[#FBBF24]">10 km</span>, dan deteksi
             konflik <span className="font-mono text-[#FDA4AF]">kedai_kopi</span>{" "}
             sambil menunggu <code className="font-mono">run_id</code> live dari
-            Modul 03.
+            Modul 02.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <button
@@ -1230,14 +1230,14 @@ export default function BrandCompare({
             </div>
           </div>
 
-          {/* Asymmetric 2-Column Hero Workspace: 02A Live Map + 02B Candidate List */}
+          {/* Asymmetric 2-Column Hero Workspace: 03A Live Map + 03B Candidate List */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* LEFT — 02A Peta Sebaran Sponsor (Live Map) */}
+            {/* LEFT — 03A Peta Sebaran Sponsor (Live Map) */}
             <div className="sponsy-card flex flex-col gap-3 rounded-2xl p-4 sm:p-5 lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
                   <span className="font-mono text-xs font-bold text-[#3B82F6]">
-                    02A
+                    03A
                   </span>
                   <span>Peta Sebaran Sponsor (Live Map)</span>
                 </h2>
@@ -1313,12 +1313,12 @@ export default function BrandCompare({
               </div>
             </div>
 
-            {/* RIGHT — 02B Daftar Kandidat */}
+            {/* RIGHT — 03B Daftar Kandidat */}
             <div className="sponsy-card flex flex-col gap-3 rounded-2xl p-4 sm:p-5 lg:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
                   <span className="font-mono text-xs font-bold text-[#3B82F6]">
-                    02B
+                    03B
                   </span>
                   <span>Daftar Kandidat</span>
                 </h2>
@@ -1485,12 +1485,12 @@ export default function BrandCompare({
             </div>
           </div>
 
-          {/* BOTTOM FULL-WIDTH — 02C Perbandingan Berdampingan (maks. 3 merek) */}
+          {/* BOTTOM FULL-WIDTH — 03C Perbandingan Berdampingan (maks. 3 merek) */}
           <div className="sponsy-card rounded-2xl p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2230] pb-3.5">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
                 <span className="font-mono text-xs font-bold text-[#3B82F6]">
-                  02C
+                  03C
                 </span>
                 <span>
                   Perbandingan Berdampingan ({comparedBrands.length}/3 Merek)
@@ -1505,7 +1505,7 @@ export default function BrandCompare({
             {comparedBrands.length === 0 || !bestValues ? (
               <p className="py-8 text-center text-xs text-[#94A3B8]">
                 Pilih minimal 1 kandidat merek (maksimal 3) di panel{" "}
-                <span className="font-mono text-[#60A5FA]">02B</span> untuk
+                <span className="font-mono text-[#60A5FA]">03B</span> untuk
                 membandingkan rincian skor deterministiknya.
               </p>
             ) : (
@@ -1756,7 +1756,7 @@ export default function BrandCompare({
                   className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-4 py-2 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
                 >
                   <TrendingUp className="h-3.5 w-3.5" />
-                  <span>Lanjut ke 03/ Agen AI &amp; Approval</span>
+                  <span>Lanjut ke 04/ Proposal & Inbox</span>
                   <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.5} />
                 </button>
               </div>
