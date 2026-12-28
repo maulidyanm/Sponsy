@@ -488,45 +488,50 @@ export default function AudienceCard({
     initialData?.sponsorship_tiers.applied_pricing.is_exclusive ?? false,
   );
 
-  // State form misi acara
-  const [title, setTitle] = useState(
-    initialData?.event.title ?? "Festival Musik Indie Semarang",
-  );
+  // State form misi acara (kosong di awal kecuali menerima initialData)
+  const [title, setTitle] = useState(initialData?.event.title ?? "");
   const [eventType, setEventType] = useState(
-    initialData?.event.event_type ?? "Festival Musik / Kreatif",
+    initialData?.event.event_type ?? "",
   );
-  const [city, setCity] = useState(initialData?.event.city ?? "Semarang");
+  const [city, setCity] = useState(initialData?.event.city ?? "");
   const [venueName, setVenueName] = useState(
-    initialData?.event.venue_name ?? "Kawasan Simpang Lima Semarang",
+    initialData?.event.venue_name ?? "",
   );
   const [venueLat, setVenueLat] = useState(
     initialData?.event.venue_lat != null
       ? String(initialData.event.venue_lat)
-      : "-6.9932",
+      : "",
   );
   const [venueLng, setVenueLng] = useState(
     initialData?.event.venue_lng != null
       ? String(initialData.event.venue_lng)
-      : "110.4203",
+      : "",
   );
   const [capacity, setCapacity] = useState(
-    String(initialData?.event.capacity ?? 1500),
+    initialData?.event.capacity != null
+      ? String(initialData.event.capacity)
+      : "",
   );
   const [targetFund, setTargetFund] = useState(
-    String(initialData?.event.target_fund ?? 25_000_000),
+    initialData?.event.target_fund != null
+      ? String(initialData.event.target_fund)
+      : "",
   );
   const [eventDate, setEventDate] = useState(
-    initialData?.event.event_date ?? "2027-02-20",
+    initialData?.event.event_date ?? "",
   );
   const [selectedCategories, setSelectedCategories] = useState<string[]>(
     initialData?.event.target_categories?.length
       ? initialData.event.target_categories
-      : ["F&B", "Gaya Hidup"],
+      : [],
   );
   const [csvFile, setCsvFile] = useState<File | null>(null);
-  const [showAllCategories, setShowAllCategories] = useState(false);
+  const [showAllCategories, setShowAllCategories] = useState(
+    !initialData?.event.target_categories?.length,
+  );
   const [showAdvancedFields, setShowAdvancedFields] = useState(false);
   const [showAllCities, setShowAllCities] = useState(false);
+  const [mapResetKey, setMapResetKey] = useState(0);
 
   // Status proses & notifikasi
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -539,6 +544,14 @@ export default function AudienceCard({
     setVenueLat(lat.toFixed(6));
     setVenueLng(lng.toFixed(6));
   }, []);
+
+  const handleSelectSearchPlace = useCallback(
+    (place: { venueName?: string; city?: string }) => {
+      if (place.venueName) setVenueName(place.venueName);
+      if (place.city) setCity(place.city);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!initialEventId) return;
@@ -567,6 +580,7 @@ export default function AudienceCard({
           setTargetFund(String(json.event.target_fund));
           setEventDate(json.event.event_date ?? "");
           setSelectedCategories(json.event.target_categories ?? []);
+          setShowAllCategories(false);
           setIsPreview(false);
           onPreviewChange?.(false);
           setIsExclusive(false);
@@ -591,6 +605,9 @@ export default function AudienceCard({
   }, [baseUrl, initialEventId, onEventReady, onPreviewChange]);
 
   function toggleCategory(category: string) {
+    if (selectedCategories.length === 0) {
+      setShowAllCategories(true);
+    }
     setSelectedCategories((prev) =>
       prev.includes(category)
         ? prev.filter((item) => item !== category)
@@ -690,7 +707,8 @@ export default function AudienceCard({
       return;
     }
     if (!Number.isFinite(parsedCapacity) || parsedCapacity <= 0) {
-      setErrorMsg("Kapasitas pengunjung harus lebih besar dari 0.");
+      setShowAdvancedFields(true);
+      setErrorMsg("Kapasitas pengunjung wajib diisi dan lebih besar dari 0.");
       return;
     }
     if (!Number.isFinite(parsedTargetFund) || parsedTargetFund <= 0) {
@@ -704,6 +722,7 @@ export default function AudienceCard({
     const parsedLng = hasLng ? Number(venueLng) : null;
 
     if (hasLat !== hasLng) {
+      setShowAdvancedFields(true);
       setErrorMsg(
         "Lengkapi kedua koordinat (latitude dan longitude), atau kosongkan keduanya.",
       );
@@ -713,6 +732,7 @@ export default function AudienceCard({
       parsedLat !== null &&
       (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90)
     ) {
+      setShowAdvancedFields(true);
       setErrorMsg("Latitude venue harus berada di antara -90 dan 90.");
       return;
     }
@@ -720,6 +740,7 @@ export default function AudienceCard({
       parsedLng !== null &&
       (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180)
     ) {
+      setShowAdvancedFields(true);
       setErrorMsg("Longitude venue harus berada di antara -180 dan 180.");
       return;
     }
@@ -731,7 +752,7 @@ export default function AudienceCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: title.trim(),
-          event_type: eventType.trim() || "Festival Musik / Kreatif",
+          event_type: eventType.trim() || "Acara Umum",
           city: city.trim(),
           venue_name: venueName.trim() || null,
           venue_lat: parsedLat !== null ? Number(parsedLat.toFixed(6)) : null,
@@ -821,17 +842,18 @@ export default function AudienceCard({
     setVenueLat(
       DEMO_PREVIEW_DATA.event.venue_lat != null
         ? String(DEMO_PREVIEW_DATA.event.venue_lat)
-        : "-6.9932",
+        : "",
     );
     setVenueLng(
       DEMO_PREVIEW_DATA.event.venue_lng != null
         ? String(DEMO_PREVIEW_DATA.event.venue_lng)
-        : "110.4203",
+        : "",
     );
     setCapacity(String(DEMO_PREVIEW_DATA.event.capacity));
     setTargetFund(String(DEMO_PREVIEW_DATA.event.target_fund));
     setEventDate(DEMO_PREVIEW_DATA.event.event_date ?? "");
     setSelectedCategories(DEMO_PREVIEW_DATA.event.target_categories);
+    setShowAllCategories(false);
     setSummaryData(buildPreviewWithExclusivity(DEMO_PREVIEW_DATA, isExclusive));
   }
 
@@ -859,9 +881,10 @@ export default function AudienceCard({
   const interestsToShow =
     summaryData?.audience_summary.top_interests.slice(0, 5) ?? [];
 
-  const visibleCategories = showAllCategories
-    ? CATEGORY_OPTIONS
-    : CATEGORY_OPTIONS.filter((cat) => selectedCategories.includes(cat));
+  const visibleCategories =
+    showAllCategories || selectedCategories.length === 0
+      ? CATEGORY_OPTIONS
+      : CATEGORY_OPTIONS.filter((cat) => selectedCategories.includes(cat));
   const hiddenCategoryCount = CATEGORY_OPTIONS.length - visibleCategories.length;
 
   const activeEventShortId = summaryData
@@ -1036,7 +1059,7 @@ export default function AudienceCard({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Festival Musik Indie Semarang"
+              placeholder="Contoh: Festival Musik, Seminar, atau Pameran"
               className="w-full rounded-xl border border-[#1E2230] bg-[#0B0D13] px-3.5 py-2.5 text-sm font-medium text-[#F8FAFC] outline-none transition placeholder:text-[#475569] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/25"
             />
           </div>
@@ -1061,7 +1084,8 @@ export default function AudienceCard({
                   required
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  className="w-full rounded-xl border border-[#1E2230] bg-[#0B0D13] py-2.5 pl-8 pr-3 text-xs font-medium text-[#F8FAFC] outline-none transition focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/25"
+                  placeholder="Contoh: Semarang"
+                  className="w-full rounded-xl border border-[#1E2230] bg-[#0B0D13] py-2.5 pl-8 pr-3 text-xs font-medium text-[#F8FAFC] outline-none transition placeholder:text-[#475569] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/25"
                 />
               </div>
             </div>
@@ -1081,7 +1105,8 @@ export default function AudienceCard({
                 required
                 value={targetFund}
                 onChange={(e) => setTargetFund(e.target.value)}
-                className="w-full rounded-xl border border-[#1E2230] bg-[#0B0D13] px-3 py-2.5 font-mono text-xs font-medium tabular-nums text-[#F8FAFC] outline-none transition focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/25"
+                placeholder="Contoh: 25000000"
+                className="w-full rounded-xl border border-[#1E2230] bg-[#0B0D13] px-3 py-2.5 font-mono text-xs font-medium tabular-nums text-[#F8FAFC] outline-none transition placeholder:text-[#475569] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/25"
               />
             </div>
           </div>
@@ -1093,7 +1118,9 @@ export default function AudienceCard({
             className="flex w-full items-center justify-between rounded-xl border border-[#1E2230] bg-[#0B0D13]/70 px-3 py-2 text-[11px] font-medium text-[#94A3B8] transition hover:border-[#2E3548] hover:text-[#E2E8F0]"
           >
             <span>
-              Lokasi peta, venue, tanggal &amp; kapasitas ({formatNumber(Number(capacity) || 0)} orang)
+              {capacity.trim() && Number(capacity) > 0
+                ? `Lokasi peta, venue, tanggal & kapasitas (${formatNumber(Number(capacity))} orang)`
+                : "Lokasi peta, venue, tanggal & kapasitas"}
             </span>
             {showAdvancedFields ? (
               <ChevronUp className="h-3.5 w-3.5" />
@@ -1116,7 +1143,8 @@ export default function AudienceCard({
                   type="text"
                   value={venueName}
                   onChange={(e) => setVenueName(e.target.value)}
-                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none focus:border-[#3B82F6]"
+                  placeholder="Contoh: Gedung Serbaguna / Area Kampus"
+                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none placeholder:text-[#475569] focus:border-[#3B82F6]"
                 />
               </div>
 
@@ -1125,27 +1153,35 @@ export default function AudienceCard({
                   <span className="text-[11px] font-medium text-[#94A3B8]">
                     Titik Lokasi Venue (Peta)
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVenueLat("-6.9932");
-                      setVenueLng("110.4203");
-                    }}
-                    className="font-mono text-[10px] text-[#60A5FA] hover:underline"
-                  >
-                    Reset Simpang Lima
-                  </button>
+                  {(venueLat.trim() !== "" || venueLng.trim() !== "") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVenueName("");
+                        setVenueLat("");
+                        setVenueLng("");
+                        setMapResetKey((prev) => prev + 1);
+                      }}
+                      className="font-mono text-[10px] text-[#94A3B8] hover:text-[#FDA4AF] hover:underline"
+                    >
+                      Hapus Pin
+                    </button>
+                  )}
                 </div>
 
                 <VenuePickerMap
                   lat={mapLat}
                   lng={mapLng}
                   venueName={venueName || city}
+                  resetKey={mapResetKey}
                   onSelectLocation={handleSelectVenueLocation}
+                  onSelectSearchResult={handleSelectSearchPlace}
                 />
 
                 <p className="text-[10px] text-[#64748B]">
-                  Klik di peta atau geser pin untuk memilih koordinat venue.
+                  {mapLat !== null && mapLng !== null
+                    ? "Klik di peta atau geser pin untuk menyesuaikan koordinat."
+                    : "Belum ada titik dipilih — cari lokasi atau klik langsung di peta."}
                 </p>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -1164,8 +1200,8 @@ export default function AudienceCard({
                       max={90}
                       value={venueLat}
                       onChange={(e) => setVenueLat(e.target.value)}
-                      placeholder="-6.9932"
-                      className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#F8FAFC] outline-none focus:border-[#3B82F6]"
+                      placeholder="Otomatis dari peta"
+                      className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#F8FAFC] outline-none placeholder:text-[#475569] focus:border-[#3B82F6]"
                     />
                   </div>
                   <div>
@@ -1183,8 +1219,8 @@ export default function AudienceCard({
                       max={180}
                       value={venueLng}
                       onChange={(e) => setVenueLng(e.target.value)}
-                      placeholder="110.4203"
-                      className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#F8FAFC] outline-none focus:border-[#3B82F6]"
+                      placeholder="Otomatis dari peta"
+                      className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#F8FAFC] outline-none placeholder:text-[#475569] focus:border-[#3B82F6]"
                     />
                   </div>
                 </div>
@@ -1202,7 +1238,8 @@ export default function AudienceCard({
                   type="text"
                   value={eventType}
                   onChange={(e) => setEventType(e.target.value)}
-                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none focus:border-[#3B82F6]"
+                  placeholder="Contoh: Seminar, Festival, Pameran"
+                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none placeholder:text-[#475569] focus:border-[#3B82F6]"
                 />
               </div>
 
@@ -1236,7 +1273,8 @@ export default function AudienceCard({
                   required
                   value={capacity}
                   onChange={(e) => setCapacity(e.target.value)}
-                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 font-mono text-xs tabular-nums text-[#F8FAFC] outline-none focus:border-[#3B82F6]"
+                  placeholder="Contoh: 500"
+                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 font-mono text-xs tabular-nums text-[#F8FAFC] outline-none placeholder:text-[#475569] focus:border-[#3B82F6]"
                 />
               </div>
             </div>
@@ -1275,22 +1313,23 @@ export default function AudienceCard({
                 );
               })}
 
-              <button
-                type="button"
-                onClick={() => setShowAllCategories((prev) => !prev)}
-                className="inline-flex items-center gap-1 rounded-full border border-dashed border-[#334155] bg-transparent px-3 py-1.5 text-xs font-medium text-[#94A3B8] transition hover:border-[#60A5FA] hover:text-[#F8FAFC]"
-              >
-                {showAllCategories ? (
-                  <span>Tutup</span>
-                ) : (
-                  <>
-                    <Plus className="h-3 w-3" aria-hidden="true" />
-                    <span>
-                      Tambah{hiddenCategoryCount > 0 ? ` (${hiddenCategoryCount})` : ""}
-                    </span>
-                  </>
+              {selectedCategories.length > 0 &&
+                (showAllCategories || hiddenCategoryCount > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCategories((prev) => !prev)}
+                    className="inline-flex items-center gap-1 rounded-full border border-dashed border-[#334155] bg-transparent px-3 py-1.5 text-xs font-medium text-[#94A3B8] transition hover:border-[#60A5FA] hover:text-[#F8FAFC]"
+                  >
+                    {showAllCategories ? (
+                      <span>Tutup</span>
+                    ) : (
+                      <>
+                        <Plus className="h-3 w-3" aria-hidden="true" />
+                        <span>Tambah ({hiddenCategoryCount})</span>
+                      </>
+                    )}
+                  </button>
                 )}
-              </button>
             </div>
           </div>
 
