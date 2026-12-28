@@ -10,14 +10,16 @@ export interface MapBrandPoint {
   name: string;
   category: string;
   sub_category: string;
-  lat: number;
-  lng: number;
-  distance_km: number;
+  lat: number | null;
+  lng: number | null;
+  distance_km: number | null;
   budget_min: number;
   budget_max: number;
   fit_score: number;
   has_conflict: boolean;
   osm_verified: boolean;
+  is_previous_sponsor?: boolean;
+  has_location?: boolean;
 }
 
 export interface MapConflictGroup {
@@ -37,13 +39,28 @@ export interface SponsorMapProps {
   onSelectBrand: (brandId: string) => void;
 }
 
+function hasValidCoord(
+  brand: MapBrandPoint | undefined,
+): brand is MapBrandPoint & { lat: number; lng: number } {
+  if (!brand || brand.has_location === false) return false;
+  return (
+    typeof brand.lat === "number" &&
+    Number.isFinite(brand.lat) &&
+    typeof brand.lng === "number" &&
+    Number.isFinite(brand.lng)
+  );
+}
+
+const HTML_ESCAPES: Record<string, string> = {
+  "&": "&" + "amp;",
+  "<": "&" + "lt;",
+  ">": "&" + "gt;",
+  '"': "&" + "quot;",
+  "'": "&" + "#39;",
+};
+
 function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+  return text.replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch] ?? ch);
 }
 
 function formatBudgetShort(min: number, max: number): string {
@@ -51,7 +68,8 @@ function formatBudgetShort(min: number, max: number): string {
   return `Rp${fmt.format(min / 1_000_000)}–${fmt.format(max / 1_000_000)} jt`;
 }
 
-function formatDistance(km: number): string {
+function formatDistance(km: number | null | undefined): string {
+  if (typeof km !== "number" || !Number.isFinite(km)) return "—";
   return `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(km)} km`;
 }
 
@@ -78,6 +96,12 @@ export default function SponsorMap({
   const initialCenterRef = useRef<[number, number]>([centerLat, centerLng]);
   const prevViewKeyRef = useRef<string>("");
 
+  const mappedCount = brands.filter(hasValidCoord).length;
+  const unmappedCount = brands.length - mappedCount;
+  const unmappedPrevCount = brands.filter(
+    (b) => !hasValidCoord(b) && b.is_previous_sponsor,
+  ).length;
+
   // 1. Inisialisasi peta Leaflet sekali saja (aman untuk React Strict Mode)
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -91,13 +115,11 @@ export default function SponsorMap({
 
     L.control.zoom({ position: "bottomright" }).addTo(map);
 
-    L.tileLayer(
-      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors',
-        maxZoom: 19,
-      }).addTo(map);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution:
+        '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+    }).addTo(map);
 
     staticLayerRef.current = L.layerGroup().addTo(map);
     markersLayerRef.current = L.layerGroup().addTo(map);
@@ -172,46 +194,92 @@ export default function SponsorMap({
       }),
     }).addTo(staticLayer);
 
-    // Garis penghubung konflik sub_category kembar (Coral Rose dashed)
+    // Garis penghubung konflik per grup (warna beda per sub_category, tanpa badge menumpuk)
+    const CONFLICT_COLORS = ["#FB7185", "#F97316", "#A78BFA", "#F472B6", "#2DD4BF"];
     const brandById = new Map(brands.map((b) => [b.id, b]));
-    for (const group of conflictGroups) {
+    const formatSubLabel = (raw: string) =>
+      (raw || "kompetitor")
+        .split("_")
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" ");
+
+    conflictGroups.forEach((group, groupIdx) => {
       const members = group.brand_ids
         .map((id) => brandById.get(id))
-        .filter((b): b is MapBrandPoint => Boolean(b));
+        .filter(hasValidCoord);
+      if (members.length < 2) return;
 
-      for (let i = 0; i < members.length - 1; i += 1) {
-        const a = members[i];
-        const b = members[i + 1];
+      const lineColor = CONFLICT_COLORS[groupIdx % CONFLICT_COLORS.length];
+      const subLabel = escapeHtml(formatSubLabel(group.sub_category));
+      const focusedMember = members.find((m) => m.id === focusedBrandId);
 
-        L.polyline(
-          [
-            [a.lat, a.lng],
-            [b.lat, b.lng],
-          ],
-          {
-            color: "#FB7185",
-            weight: 1.75,
-            opacity: 0.85,
-            dashArray: "5 5",
+      if (focusedMember) {
+        // Mode fokus: tarik garis langsung dari brand yang diklik ke SEMUA lawannya di grup
+        for (const rival of members) {
+          if (rival.id === focusedMember.id) continue;
+          L.polyline(
+            [
+              [focusedMember.lat, focusedMember.lng],
+              [rival.lat, rival.lng],
+            ],
+            {
+              color: lineColor,
+              weight: 2.25,
+              opacity: 0.95,
+              dashArray: "6 5",
+              interactive: false,
+            },
+          ).addTo(staticLayer);
+
+          const midLat = (focusedMember.lat + rival.lat) / 2;
+          const midLng = (focusedMember.lng + rival.lng) / 2;
+          L.marker([midLat, midLng], {
             interactive: false,
-          },
-        ).addTo(staticLayer);
+            icon: L.divIcon({
+              className: "",
+              iconSize: [0, 0],
+              iconAnchor: [0, 0],
+              html: `<span style="display:inline-block;transform:translate(-50%,-50%);padding:2px 6px;border-radius:999px;background:rgba(16,18,24,0.95);border:1px solid ${lineColor};color:${lineColor};font-family:var(--font-geist-mono),monospace;font-size:9px;font-weight:700;white-space:nowrap;">${subLabel}</span>`,
+            }),
+          }).addTo(staticLayer);
+        }
+      } else {
+        // Mode ringkas: garis rantai tipis tanpa spam label, cukup 1 badge nama grup di tengah
+        for (let i = 0; i < members.length - 1; i += 1) {
+          const a = members[i];
+          const b = members[i + 1];
+          L.polyline(
+            [
+              [a.lat, a.lng],
+              [b.lat, b.lng],
+            ],
+            {
+              color: lineColor,
+              weight: 1.5,
+              opacity: 0.5,
+              dashArray: "4 6",
+              interactive: false,
+            },
+          ).addTo(staticLayer);
+        }
 
-        const midLat = (a.lat + b.lat) / 2;
-        const midLng = (a.lng + b.lng) / 2;
-        L.marker([midLat, midLng], {
+        const avgLat = members.reduce((sum, m) => sum + m.lat, 0) / members.length;
+        const avgLng = members.reduce((sum, m) => sum + m.lng, 0) / members.length;
+        L.marker([avgLat, avgLng], {
           interactive: false,
           icon: L.divIcon({
             className: "",
             iconSize: [0, 0],
             iconAnchor: [0, 0],
-            html: `<span style="display:inline-block;transform:translate(-50%,-50%);padding:2px 6px;border-radius:999px;background:rgba(16,18,24,0.95);border:1px solid rgba(251,113,133,0.75);color:#FDA4AF;font-family:var(--font-geist-mono),monospace;font-size:9px;font-weight:700;letter-spacing:0.05em;white-space:nowrap;">BENTROK</span>`,
+            html: `<span style="display:inline-block;transform:translate(-50%,-50%);padding:2px 7px;border-radius:999px;background:rgba(16,18,24,0.92);border:1px solid ${lineColor};color:${lineColor};font-family:var(--font-geist-mono),monospace;font-size:9px;font-weight:700;white-space:nowrap;">${subLabel} · ${members.length}</span>`,
           }),
         }).addTo(staticLayer);
       }
-    }
+    });
 
-    // Pin Pusat Venue (Simpang Lima Semarang)
+
+    // Pin Pusat Venue
     const safeVenue = escapeHtml(venueName);
     L.marker([centerLat, centerLng], {
       zIndexOffset: 300,
@@ -238,18 +306,26 @@ export default function SponsorMap({
       )
       .addTo(markersLayer);
 
-    // Pin setiap kandidat merek
+    // Pin setiap kandidat merek yang memiliki koordinat valid
     const selectedSet = new Set(selectedIds);
-    for (const brand of brands) {
+    const mappedBrands = brands.filter(hasValidCoord);
+
+    for (const brand of mappedBrands) {
       const isSelected = selectedSet.has(brand.id);
       const isFocused = brand.id === focusedBrandId;
-      const outsideActiveRadius = brand.distance_km * 1000 > activeRadiusMeters;
+      const isPrev = Boolean(brand.is_previous_sponsor);
+      const outsideActiveRadius =
+        typeof brand.distance_km === "number" &&
+        Number.isFinite(brand.distance_km) &&
+        brand.distance_km * 1000 > activeRadiusMeters;
 
       const dotColor = brand.has_conflict
         ? "#FB7185"
         : isSelected
           ? "#C3F55B"
-          : "#3B82F6";
+          : isPrev
+            ? "#FBBF24"
+            : "#3B82F6";
 
       const ringColor = isFocused
         ? "#C3F55B"
@@ -257,7 +333,9 @@ export default function SponsorMap({
           ? "rgba(195,245,91,0.5)"
           : brand.has_conflict
             ? "rgba(251,113,133,0.45)"
-            : "rgba(59,130,246,0.4)";
+            : isPrev
+              ? "rgba(251,191,36,0.45)"
+              : "rgba(59,130,246,0.4)";
 
       const dotSize = isFocused ? 14 : 11;
       const haloSize = isFocused ? 28 : 22;
@@ -280,10 +358,15 @@ export default function SponsorMap({
         }),
       });
 
-      const safeName = escapeHtml(brand.name.replace(/\s*\(Sintetis\)\s*/gi, "").trim(),);
+      const safeName = escapeHtml(
+        (brand.name || "").replace(/\s*\(Sintetis\)\s*/gi, "").trim(),
+      );
       const safeSub = escapeHtml(brand.sub_category || brand.category);
       const conflictBadge = brand.has_conflict
         ? `<span style="padding:1px 6px;border-radius:999px;background:rgba(251,113,133,0.18);border:1px solid rgba(251,113,133,0.45);color:#FDA4AF;font-size:9px;font-weight:600;">Konflik</span>`
+        : "";
+      const prevBadge = isPrev
+        ? `<span style="padding:1px 6px;border-radius:999px;background:rgba(251,191,36,0.16);border:1px solid rgba(251,191,36,0.45);color:#FDE68A;font-size:9px;font-weight:600;">Sponsor Lama</span>`
         : "";
       const osmBadge = brand.osm_verified
         ? `<span style="padding:1px 6px;border-radius:999px;background:rgba(195,245,91,0.14);border:1px solid rgba(195,245,91,0.4);color:#C3F55B;font-size:9px;font-weight:600;">OSM</span>`
@@ -304,6 +387,7 @@ export default function SponsorMap({
           <div style="margin-top:5px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;">
             <span style="font-family:var(--font-geist-mono),monospace;font-size:10px;color:#94A3B8;">${safeSub}</span>
             ${conflictBadge}
+            ${prevBadge}
             ${osmBadge}
           </div>
         </div>`,
@@ -349,10 +433,19 @@ export default function SponsorMap({
   }, [focusedBrandId]);
 
   return (
-    <div
-      ref={containerRef}
-      className="sponsy-leaflet-map h-[430px] w-full rounded-xl border border-[#1E2230]"
-      aria-label={`Peta interaktif sebaran sponsor di sekitar ${venueName}`}
-    />
+    <div className="relative isolate h-[430px] w-full">
+      <div
+        ref={containerRef}
+        className="sponsy-leaflet-map h-full w-full rounded-xl border border-[#1E2230]"
+        aria-label={`Peta interaktif sebaran sponsor di sekitar ${venueName}`}
+      />
+      {unmappedCount > 0 && (
+        <div className="pointer-events-none absolute bottom-3 left-3 z-[650] rounded-full border border-[#FBBF24]/45 bg-[#101218]/90 px-3 py-1 font-mono text-[10px] font-medium text-[#FDE68A] shadow-lg backdrop-blur-sm">
+          {unmappedPrevCount > 0 && unmappedPrevCount === unmappedCount
+            ? `+${unmappedPrevCount} sponsor tahun lalu tanpa pin peta`
+            : `+${unmappedCount} kandidat tanpa lokasi peta`}
+        </div>
+      )}
+    </div>
   );
 }

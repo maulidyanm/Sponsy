@@ -8,8 +8,10 @@ import {
   Check,
   Compass,
   Database,
+  History,
   Layers,
   MapPin,
+  MapPinOff,
   Plus,
   Radar,
   RefreshCw,
@@ -43,9 +45,9 @@ export interface BrandCandidate {
   category: string;
   sub_category: string;
   city: string;
-  lat: number;
-  lng: number;
-  distance_km: number;
+  lat: number | null;
+  lng: number | null;
+  distance_km: number | null;
   budget_min: number;
   budget_max: number;
   budget_fit: "cocok" | "bisa_nego" | "di_bawah_tier" | "perlu_cek";
@@ -63,6 +65,10 @@ export interface BrandCandidate {
   conflict_with_codes: string[];
   conflict_sub_category?: string | null;
   exclusivity_note?: string | null;
+  is_previous_sponsor?: boolean;
+  has_location?: boolean;
+  historical_tier?: string | null;
+  historical_amount?: number | null;
 }
 
 export interface ConflictGroup {
@@ -118,7 +124,7 @@ export interface BrandCompareProps {
   initialData?: BrandMatchResponse | null;
   /** Dipanggil saat data live (non-pratinjau) berhasil dimuat */
   onMatchReady?: (data: BrandMatchResponse) => void;
- /** Callback untuk lanjut ke Modul 04 (Proposal & Inbox) */
+  /** Callback untuk lanjut ke Modul 04 (Proposal & Inbox) */
   onNextStep?: () => void;
   /** Memberi tahu header SponsyWorkspace saat mode pratinjau aktif/nonaktif */
   onPreviewChange?: (active: boolean) => void;
@@ -187,6 +193,10 @@ const DEMO_BRAND_MATCH: BrandMatchResponse = {
       conflict_sub_category: "kedai_kopi",
       exclusivity_note:
         "Bersaing pada sub_category 'kedai_kopi' dengan BRD-002.",
+      is_previous_sponsor: true,
+      has_location: true,
+      historical_tier: "Activation Partner",
+      historical_amount: 5_000_000,
     },
     {
       id: "uuid-brand-3",
@@ -221,6 +231,8 @@ const DEMO_BRAND_MATCH: BrandMatchResponse = {
       conflict_with_codes: [],
       conflict_sub_category: null,
       exclusivity_note: null,
+      is_previous_sponsor: false,
+      has_location: true,
     },
     {
       id: "uuid-brand-2",
@@ -256,6 +268,8 @@ const DEMO_BRAND_MATCH: BrandMatchResponse = {
       conflict_sub_category: "kedai_kopi",
       exclusivity_note:
         "Bersaing pada sub_category 'kedai_kopi' dengan BRD-001.",
+      is_previous_sponsor: false,
+      has_location: true,
     },
     {
       id: "uuid-brand-6",
@@ -290,6 +304,8 @@ const DEMO_BRAND_MATCH: BrandMatchResponse = {
       conflict_with_codes: [],
       conflict_sub_category: null,
       exclusivity_note: null,
+      is_previous_sponsor: false,
+      has_location: true,
     },
     {
       id: "uuid-brand-4",
@@ -324,6 +340,8 @@ const DEMO_BRAND_MATCH: BrandMatchResponse = {
       conflict_with_codes: [],
       conflict_sub_category: null,
       exclusivity_note: null,
+      is_previous_sponsor: false,
+      has_location: true,
     },
     {
       id: "uuid-brand-5",
@@ -358,6 +376,8 @@ const DEMO_BRAND_MATCH: BrandMatchResponse = {
       conflict_with_codes: [],
       conflict_sub_category: null,
       exclusivity_note: null,
+      is_previous_sponsor: false,
+      has_location: true,
     },
   ],
   conflict_groups: [
@@ -379,6 +399,23 @@ const DEMO_BRAND_MATCH: BrandMatchResponse = {
   ],
 };
 
+function hasValidDistance(
+  km: number | null | undefined,
+): km is number {
+  return typeof km === "number" && Number.isFinite(km);
+}
+
+function isMappedBrand(brand: BrandCandidate): boolean {
+  if (brand.has_location === false) return false;
+  return (
+    typeof brand.lat === "number" &&
+    Number.isFinite(brand.lat) &&
+    typeof brand.lng === "number" &&
+    Number.isFinite(brand.lng) &&
+    !(brand.lat === 0 && brand.lng === 0)
+  );
+}
+
 function formatRupiah(amount: number): string {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -388,6 +425,7 @@ function formatRupiah(amount: number): string {
 }
 
 function formatBudgetRangeShort(min: number, max: number): string {
+  if (min <= 0 && max <= 0) return "—";
   const fmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
   return `Rp${fmt.format(min / 1_000_000)}–${fmt.format(max / 1_000_000)} jt`;
 }
@@ -399,7 +437,8 @@ function formatScore(value: number): string {
   }).format(value);
 }
 
-function formatDistance(km: number): string {
+function formatDistance(km: number | null | undefined): string {
+  if (!hasValidDistance(km)) return "Tanpa lokasi";
   return `${new Intl.NumberFormat("id-ID", {
     maximumFractionDigits: 1,
   }).format(km)} km`;
@@ -414,7 +453,7 @@ function formatSubCategory(raw: string): string {
 }
 
 function cleanDisplayName(name: string): string {
-  return name.replace(/\s*\(Sintetis\)\s*/gi, "").trim();
+  return (name || "").replace(/\s*\(Sintetis\)\s*/gi, "").trim();
 }
 
 function getGeoBadgeMeta(geoSource: string | null | undefined): {
@@ -487,6 +526,37 @@ function normalizeMatchResponse(
           ? fitRaw
           : "perlu_cek";
 
+      const rawLat =
+        typeof item.lat === "number" && Number.isFinite(item.lat)
+          ? item.lat
+          : null;
+      const rawLng =
+        typeof item.lng === "number" && Number.isFinite(item.lng)
+          ? item.lng
+          : null;
+      const rawDist =
+        typeof item.distance_km === "number" &&
+        Number.isFinite(item.distance_km)
+          ? item.distance_km
+          : null;
+      const explicitHasLoc =
+        typeof item.has_location === "boolean" ? item.has_location : null;
+      const hasLocation =
+        explicitHasLoc !== null
+          ? explicitHasLoc &&
+            rawLat !== null &&
+            rawLng !== null &&
+            !(rawLat === 0 && rawLng === 0)
+          : rawLat !== null &&
+            rawLng !== null &&
+            !(rawLat === 0 && rawLng === 0);
+
+      const rawHistAmt =
+        typeof item.historical_amount === "number" &&
+        Number.isFinite(item.historical_amount)
+          ? item.historical_amount
+          : null;
+
       return {
         id: String(item.id ?? ""),
         brand_code: String(item.brand_code ?? ""),
@@ -494,10 +564,9 @@ function normalizeMatchResponse(
         category: String(item.category ?? "Lainnya"),
         sub_category: String(item.sub_category ?? ""),
         city: String(item.city ?? "Semarang"),
-        lat: typeof item.lat === "number" ? item.lat : DEFAULT_CENTER_LAT,
-        lng: typeof item.lng === "number" ? item.lng : DEFAULT_CENTER_LNG,
-        distance_km:
-          typeof item.distance_km === "number" ? item.distance_km : 0,
+        lat: hasLocation ? rawLat : null,
+        lng: hasLocation ? rawLng : null,
+        distance_km: hasLocation ? rawDist : null,
         budget_min: typeof item.budget_min === "number" ? item.budget_min : 0,
         budget_max: typeof item.budget_max === "number" ? item.budget_max : 0,
         budget_fit,
@@ -538,6 +607,13 @@ function normalizeMatchResponse(
           typeof item.exclusivity_note === "string"
             ? item.exclusivity_note
             : null,
+        is_previous_sponsor: Boolean(item.is_previous_sponsor),
+        has_location: hasLocation,
+        historical_tier:
+          typeof item.historical_tier === "string"
+            ? item.historical_tier
+            : null,
+        historical_amount: rawHistAmt,
       };
     })
     .filter((b) => b.id.length > 0);
@@ -663,6 +739,7 @@ export default function BrandCompare({
 
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [onlyConflict, setOnlyConflict] = useState(false);
+  const [onlyPrevious, setOnlyPrevious] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("fit_desc");
 
@@ -735,6 +812,7 @@ export default function BrandCompare({
     setMatchData(DEMO_BRAND_MATCH);
     setCategoryFilter("ALL");
     setOnlyConflict(false);
+    setOnlyPrevious(false);
     setSearchQuery("");
     setSortBy("fit_desc");
     setSelectedIds(["uuid-brand-1", "uuid-brand-3", "uuid-brand-2"]);
@@ -799,16 +877,14 @@ export default function BrandCompare({
 
   function handleReviewConflicts() {
     setCategoryFilter("ALL");
+    setOnlyPrevious(false);
     setOnlyConflict(true);
     setSearchQuery("");
     const firstConflict = matchData?.conflict_groups[0];
     if (firstConflict && firstConflict.brand_ids.length > 0) {
-      setSelectedIds((prev) => {
-        const merged = Array.from(
-          new Set([...firstConflict.brand_ids, ...prev]),
-        ).slice(0, 3);
-        return merged;
-      });
+      setSelectedIds((prev) =>
+        Array.from(new Set([...firstConflict.brand_ids, ...prev])).slice(0, 3),
+      );
       setFocusedBrandId(firstConflict.brand_ids[0]);
     }
   }
@@ -816,6 +892,16 @@ export default function BrandCompare({
   const handleSelectMapBrand = useCallback((brandId: string) => {
     setFocusedBrandId(brandId);
   }, []);
+
+  const brandNameByCode = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const b of matchData?.candidate_brands ?? []) {
+      if (b.brand_code) {
+        map.set(b.brand_code, cleanDisplayName(b.name));
+      }
+    }
+    return map;
+  }, [matchData]);
 
   const categoryOptions = useMemo(() => {
     const set = new Set<string>(eventCategories);
@@ -834,6 +920,7 @@ export default function BrandCompare({
         return false;
       }
       if (onlyConflict && !brand.has_conflict) return false;
+      if (onlyPrevious && !brand.is_previous_sponsor) return false;
       if (q) {
         const haystack =
           `${brand.name} ${brand.brand_code} ${brand.category} ${brand.sub_category}`.toLowerCase();
@@ -844,12 +931,20 @@ export default function BrandCompare({
 
     const sorted = [...filtered];
     sorted.sort((a, b) => {
-      if (sortBy === "distance_asc") return a.distance_km - b.distance_km;
+      if (sortBy === "distance_asc") {
+        const da = hasValidDistance(a.distance_km)
+          ? a.distance_km
+          : Number.POSITIVE_INFINITY;
+        const db = hasValidDistance(b.distance_km)
+          ? b.distance_km
+          : Number.POSITIVE_INFINITY;
+        return da - db;
+      }
       if (sortBy === "budget_desc") return b.budget_max - a.budget_max;
       return b.fit_score - a.fit_score;
     });
     return sorted;
-  }, [categoryFilter, matchData, onlyConflict, searchQuery, sortBy]);
+  }, [categoryFilter, matchData, onlyConflict, onlyPrevious, searchQuery, sortBy]);
 
   const comparedBrands = useMemo(() => {
     if (!matchData) return [];
@@ -885,15 +980,40 @@ export default function BrandCompare({
 
   const in5kmCount = useMemo(
     () =>
-      (matchData?.candidate_brands ?? []).filter((b) => b.distance_km <= 5)
-        .length,
+      (matchData?.candidate_brands ?? []).filter(
+        (b) => hasValidDistance(b.distance_km) && b.distance_km <= 5,
+      ).length,
     [matchData],
   );
   const in10kmCount = useMemo(
     () =>
-      (matchData?.candidate_brands ?? []).filter((b) => b.distance_km <= 10)
+      (matchData?.candidate_brands ?? []).filter(
+        (b) => hasValidDistance(b.distance_km) && b.distance_km <= 10,
+      ).length,
+    [matchData],
+  );
+  const previousCount = useMemo(
+    () =>
+      (matchData?.candidate_brands ?? []).filter((b) => b.is_previous_sponsor)
         .length,
     [matchData],
+  );
+  const unmappedCount = useMemo(
+    () =>
+      (matchData?.candidate_brands ?? []).filter((b) => !isMappedBrand(b))
+        .length,
+    [matchData],
+  );
+  const unmappedPrevCount = useMemo(
+    () =>
+      (matchData?.candidate_brands ?? []).filter(
+        (b) => !isMappedBrand(b) && b.is_previous_sponsor,
+      ).length,
+    [matchData],
+  );
+  const hasAnyPreviousCompared = useMemo(
+    () => comparedBrands.some((b) => b.is_previous_sponsor),
+    [comparedBrands],
   );
 
   const centerLat =
@@ -911,6 +1031,9 @@ export default function BrandCompare({
   // Hitung nilai terbaik per baris untuk highlight Acid Lime pada matriks 03C
   const bestValues = useMemo(() => {
     if (comparedBrands.length === 0) return null;
+    const validDistances = comparedBrands
+      .map((b) => b.distance_km)
+      .filter(hasValidDistance);
     return {
       fit_score: Math.max(...comparedBrands.map((b) => b.fit_score)),
       interest: Math.max(
@@ -926,7 +1049,8 @@ export default function BrandCompare({
       distanceScore: Math.max(
         ...comparedBrands.map((b) => b.score_breakdown.distance),
       ),
-      distanceKm: Math.min(...comparedBrands.map((b) => b.distance_km)),
+      distanceKm:
+        validDistances.length > 0 ? Math.min(...validDistances) : null,
       budgetMax: Math.max(...comparedBrands.map((b) => b.budget_max)),
     };
   }, [comparedBrands]);
@@ -971,7 +1095,9 @@ export default function BrandCompare({
           </p>
           <p className="mt-2 text-[11px] text-[#94A3B8]">
             {matchData
-              ? `Profil B2B sintetis · ${in5kmCount} dalam 5 km`
+              ? unmappedCount > 0
+                ? `${in5kmCount} dalam 5 km · ${unmappedCount} tanpa pin peta`
+                : `Profil B2B · ${in5kmCount} dalam 5 km`
               : "Siap membaca Direktori Merek"}
           </p>
         </div>
@@ -1045,6 +1171,7 @@ export default function BrandCompare({
                 <code className="rounded bg-[#FB7185]/15 px-1 py-0.5 font-mono text-[10px] text-[#FDA4AF]">
                   {primaryConflict.sub_category}
                 </code>
+                {conflictGroupCount > 1 ? ` +${conflictGroupCount - 1} grup` : ""}
               </>
             ) : (
               "Tidak ada konflik sub-kategori"
@@ -1060,7 +1187,7 @@ export default function BrandCompare({
             <Radar className="h-5 w-5" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#F8FAFC]">
-            Live Map &amp; Direktori Merek Siap Dimuat
+            Live Map & Direktori Merek Siap Dimuat
           </h2>
           <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-[#94A3B8]">
             Aktifkan <strong className="text-[#F8FAFC]">Pratinjau Demo</strong>{" "}
@@ -1077,7 +1204,7 @@ export default function BrandCompare({
               onClick={handleOpenPreview}
               className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2.5 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
             >
-              <span>Pratinjau Demo &amp; Live Map</span>
+              <span>Pratinjau Demo & Live Map</span>
               <ArrowUpRight className="h-4 w-4" strokeWidth={2.25} />
             </button>
             <button
@@ -1119,6 +1246,9 @@ export default function BrandCompare({
                     <code className="rounded bg-[#FB7185]/15 px-1.5 py-0.5 font-mono text-[11px] text-[#FDA4AF]">
                       {primaryConflict.sub_category}
                     </code>
+                    {conflictGroupCount > 1
+                      ? ` (+${conflictGroupCount - 1} grup lain)`
+                      : ""}
                   </strong>{" "}
                   —{" "}
                   {primaryConflict.brand_names
@@ -1142,7 +1272,8 @@ export default function BrandCompare({
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="flex flex-wrap items-center gap-1.5">
               {categoryOptions.map((cat) => {
-                const active = !onlyConflict && categoryFilter === cat;
+                const active =
+                  !onlyConflict && !onlyPrevious && categoryFilter === cat;
                 return (
                   <button
                     key={cat}
@@ -1150,6 +1281,7 @@ export default function BrandCompare({
                     aria-pressed={active}
                     onClick={() => {
                       setOnlyConflict(false);
+                      setOnlyPrevious(false);
                       setCategoryFilter(cat);
                     }}
                     className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
@@ -1176,6 +1308,22 @@ export default function BrandCompare({
                 <span className="h-1.5 w-1.5 rounded-full bg-[#FB7185]" />
                 <span>Hanya Konflik</span>
               </button>
+
+              {previousCount > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={onlyPrevious}
+                  onClick={() => setOnlyPrevious((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                    onlyPrevious
+                      ? "border-[#FBBF24] bg-[#FBBF24]/20 text-[#FEF3C7]"
+                      : "border-[#FBBF24]/40 bg-[#FBBF24]/[0.06] text-[#FDE68A] hover:bg-[#FBBF24]/15"
+                  }`}
+                >
+                  <History className="h-3 w-3" aria-hidden="true" />
+                  <span>Sponsor Lama ({previousCount})</span>
+                </button>
+              )}
 
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-medium ${
@@ -1306,11 +1454,26 @@ export default function BrandCompare({
                     Standar
                   </span>
                   <span className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#FBBF24]" />
+                    Sponsor Lama
+                  </span>
+                  <span className="flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-full bg-[#FB7185]" />
                     Konflik
                   </span>
                 </div>
               </div>
+              {unmappedCount > 0 && (
+                <p className="flex items-center gap-1.5 text-[11px] text-[#FDE68A]">
+                  <MapPinOff className="h-3.5 w-3.5 shrink-0 text-[#FBBF24]" />
+                  <span>
+                    {unmappedPrevCount > 0 &&
+                    unmappedPrevCount === unmappedCount
+                      ? `+${unmappedPrevCount} sponsor tahun lalu tanpa lokasi peta — tetap tercantum di daftar kandidat kanan.`
+                      : `+${unmappedCount} kandidat tanpa lokasi peta — tetap tercantum di daftar kandidat kanan.`}
+                  </span>
+                </p>
+              )}
             </div>
 
             {/* RIGHT — 03B Daftar Kandidat */}
@@ -1340,6 +1503,7 @@ export default function BrandCompare({
                     onClick={() => {
                       setCategoryFilter("ALL");
                       setOnlyConflict(false);
+                      setOnlyPrevious(false);
                       setSearchQuery("");
                     }}
                     className="mt-3 rounded-full border border-[#272D40] bg-[#151822] px-3 py-1.5 text-[11px] font-medium text-[#60A5FA] hover:border-[#3B82F6]"
@@ -1352,7 +1516,13 @@ export default function BrandCompare({
                   {filteredBrands.map((brand) => {
                     const isSelected = selectedIds.includes(brand.id);
                     const isFocused = brand.id === focusedBrandId;
-                    const outside5km = brand.distance_km > 5;
+                    const noLocation = !isMappedBrand(brand);
+                    const outside5km =
+                      hasValidDistance(brand.distance_km) &&
+                      brand.distance_km > 5;
+                    const rivalLabels = brand.conflict_with_codes.map(
+                      (code) => brandNameByCode.get(code) ?? code,
+                    );
 
                     return (
                       <article
@@ -1372,9 +1542,21 @@ export default function BrandCompare({
                               <h3 className="truncate text-[13px] font-semibold text-[#F8FAFC]">
                                 {cleanDisplayName(brand.name)}
                               </h3>
+                              {brand.is_previous_sponsor && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FBBF24]/15 px-2 py-0.5 text-[10px] font-semibold text-[#FDE68A] ring-1 ring-[#FBBF24]/35">
+                                  <History className="h-2.5 w-2.5" />
+                                  Sponsor Lama
+                                </span>
+                              )}
                               {brand.has_conflict && (
                                 <span className="rounded-full bg-[#FB7185]/15 px-2 py-0.5 text-[10px] font-semibold text-[#FDA4AF] ring-1 ring-[#FB7185]/35">
                                   Konflik
+                                </span>
+                              )}
+                              {noLocation && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#1E2230] px-2 py-0.5 font-mono text-[10px] text-[#94A3B8]">
+                                  <MapPinOff className="h-2.5 w-2.5" />
+                                  Tanpa pin peta
                                 </span>
                               )}
                               {outside5km && (
@@ -1386,7 +1568,9 @@ export default function BrandCompare({
                             <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#94A3B8]">
                               <span>{brand.category}</span>
                               <span className="text-[#475569]">·</span>
-                              <span>{formatSubCategory(brand.sub_category)}</span>
+                              <span>
+                                {formatSubCategory(brand.sub_category)}
+                              </span>
                               <span className="text-[#475569]">·</span>
                               <span className="font-mono tabular-nums text-[#CBD5E1]">
                                 {formatDistance(brand.distance_km)}
@@ -1399,6 +1583,11 @@ export default function BrandCompare({
                                 )}
                               </span>
                             </p>
+                            {brand.has_conflict && rivalLabels.length > 0 && (
+                              <p className="mt-1 text-[10px] text-[#FDA4AF]/90">
+                                Bentrok dengan: {rivalLabels.join(", ")}
+                              </p>
+                            )}
                           </div>
 
                           <div className="flex shrink-0 items-center gap-2">
@@ -1523,7 +1712,9 @@ export default function BrandCompare({
                               className={`h-2 w-2 rounded-full ${
                                 brand.has_conflict
                                   ? "bg-[#FB7185]"
-                                  : "bg-[#C3F55B]"
+                                  : brand.is_previous_sponsor
+                                    ? "bg-[#FBBF24]"
+                                    : "bg-[#C3F55B]"
                               }`}
                             />
                             <span>{cleanDisplayName(brand.name)}</span>
@@ -1673,9 +1864,13 @@ export default function BrandCompare({
                         <td
                           key={brand.id}
                           className={`px-4 py-2.5 font-mono tabular-nums ${
+                            hasValidDistance(brand.distance_km) &&
+                            bestValues.distanceKm !== null &&
                             brand.distance_km === bestValues.distanceKm
                               ? "font-semibold text-[#C3F55B]"
-                              : "text-[#E2E8F0]"
+                              : hasValidDistance(brand.distance_km)
+                                ? "text-[#E2E8F0]"
+                                : "text-[#94A3B8]"
                           }`}
                         >
                           {formatDistance(brand.distance_km)}
@@ -1691,6 +1886,7 @@ export default function BrandCompare({
                         <td
                           key={brand.id}
                           className={`px-4 py-2.5 font-mono tabular-nums ${
+                            brand.budget_max > 0 &&
                             brand.budget_max === bestValues.budgetMax
                               ? "font-semibold text-[#C3F55B]"
                               : "text-[#E2E8F0]"
@@ -1724,6 +1920,34 @@ export default function BrandCompare({
                         );
                       })}
                     </tr>
+
+                    {hasAnyPreviousCompared && (
+                      <tr>
+                        <td className="py-2.5 pr-4 text-[#94A3B8]">
+                          Riwayat Sponsor
+                        </td>
+                        {comparedBrands.map((brand) => (
+                          <td key={brand.id} className="px-4 py-2.5">
+                            {brand.is_previous_sponsor ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#FBBF24]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#FDE68A] ring-1 ring-[#FBBF24]/35">
+                                <History className="h-2.5 w-2.5" />
+                                Tahun Lalu
+                                {brand.historical_amount &&
+                                brand.historical_amount > 0
+                                  ? ` · ${formatRupiah(brand.historical_amount)}`
+                                  : brand.historical_tier
+                                    ? ` · ${brand.historical_tier}`
+                                    : ""}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-[#64748B]">
+                                Kandidat Baru
+                              </span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    )}
 
                     <tr>
                       <td className="py-3 pr-4 text-[#94A3B8]">
