@@ -346,7 +346,10 @@ export default function SponsyWorkspace() {
 
   // Muat riwayat setelah mount di client (menghindari hydration mismatch SSR)
   useEffect(() => {
-    setHistoryItems(loadEventHistory());
+    const timer = window.setTimeout(() => {
+      setHistoryItems(loadEventHistory());
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const persistLastStep = useCallback(
