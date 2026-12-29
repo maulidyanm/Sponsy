@@ -149,7 +149,9 @@ def compile_proposal_and_mou(
     for bundle in bundles or []:
         brand_id = bundle.get("brand_id")
         bundle_id = bundle.get("id") or bundle.get("bundle_id")
-        suggested_coupon = bundle.get("suggested_coupon_code")
+        suggested_coupon = (
+            bundle.get("coupon_code") or bundle.get("suggested_coupon_code")
+        )
 
         proposals.append(
             {
@@ -229,17 +231,27 @@ def send_proposal_to_sandbox(payload: ProposalSendRequest):
         params={
             "run_id": f"eq.{payload.run_id}",
             "brand_id": f"eq.{brand_id}",
-            "select": "id,suggested_coupon_code",
+            "select": "id,coupon_code,include_coupon",
             "limit": "1",
         },
     )
     bundle = bundles[0] if bundles else None
     bundle_id = bundle["id"] if bundle else None
-    suggested_coupon = (bundle.get("suggested_coupon_code") or "").strip() if bundle else ""
+    bundle_coupon = (bundle.get("coupon_code") or "").strip() if bundle else ""
+    bundle_include_coupon = (
+        bool(bundle.get("include_coupon"))
+        if bundle and bundle.get("include_coupon") is not None
+        else False
+    )
+    should_include_coupon = (
+        bundle_include_coupon
+        if payload.include_coupon is None
+        else bool(payload.include_coupon)
+    )
 
     coupon_code: Optional[str] = None
-    if payload.include_coupon:
-        coupon_code = suggested_coupon or f"{canonical_brand_code}-SPONSY"
+    if should_include_coupon:
+        coupon_code = bundle_coupon or f"{canonical_brand_code}-SPONSY"
 
     # 4. Insert ke tabel proposals (cek dulu agar tidak dobel jika sudah ada untuk run_id + brand_id)
     existing_proposals = _supabase_request(
@@ -297,7 +309,7 @@ def send_proposal_to_sandbox(payload: ProposalSendRequest):
     message_id = created_inbox[0]["id"] if created_inbox else str(uuid.uuid4())
 
     # 6. Insert ke tabel coupons (hanya abaikan 409 duplicate)
-    if payload.include_coupon and coupon_code and bundle_id and event_id:
+    if should_include_coupon and coupon_code and bundle_id and event_id:
         coupon_record = {
             "bundle_id": bundle_id,
             "brand_id": brand_id,
