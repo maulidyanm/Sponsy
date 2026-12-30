@@ -549,7 +549,7 @@ function getNodeStyles(status: AgentNodeStatus): {
 } {
   if (status === "approved") {
     return {
-      card: "border-[#C3F55B]/70 bg-[#C3F55B]/[0.08] shadow-[0_0_24px_-12px_rgba(195,245,91,0.75)]",
+      card: "border-[#C3F55B]/70 bg-[#C3F55B]/[0.08]",
       badge: "bg-[#C3F55B] text-[#090A0F]",
       badgeText: "Disetujui",
       dot: "bg-[#C3F55B]",
@@ -557,7 +557,7 @@ function getNodeStyles(status: AgentNodeStatus): {
   }
   if (status === "waiting_hitl") {
     return {
-      card: "border-[#FBBF24]/70 bg-[#FBBF24]/[0.07] shadow-[0_0_24px_-12px_rgba(251,191,36,0.65)]",
+      card: "border-[#FBBF24]/70 bg-[#FBBF24]/[0.07]",
       badge: "bg-[#FBBF24]/20 text-[#FBBF24] ring-1 ring-[#FBBF24]/45",
       badgeText: "Menunggu HITL",
       dot: "bg-[#FBBF24] animate-pulse",
@@ -573,7 +573,7 @@ function getNodeStyles(status: AgentNodeStatus): {
   }
   if (status === "running") {
     return {
-      card: "border-[#3B82F6] bg-[#2563EB]/15 shadow-[0_0_22px_-10px_rgba(59,130,246,0.85)]",
+      card: "border-[#3B82F6] bg-[#2563EB]/15",
       badge: "bg-[#2563EB] text-white",
       badgeText: "Berjalan",
       dot: "bg-[#60A5FA] animate-ping",
@@ -2029,7 +2029,7 @@ export default function AgentTraceGate({
             </span>
             <Bot className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
           </div>
-          <p className="mt-3 text-2xl font-bold tracking-tight text-[#F8FAFC] sm:text-[28px]">
+          <p className="mt-3 text-2xl font-bold tracking-tight text-[#F8FAFC] 2xl:text-3xl">
             {!isLoaded
               ? "Siaga"
               : gateStatus === "approved"
@@ -2040,7 +2040,7 @@ export default function AgentTraceGate({
                     ? "Berjalan..."
                     : "HITL Gate"}
           </p>
-          <p className="mt-2 font-mono text-[11px] text-[#94A3B8]">
+          <p className="mt-2 text-[11px] text-[#94A3B8]">
             {activeRunId ? `run_id: ${activeRunId}` : "Belum ada eksekusi aktif"}
           </p>
         </div>
@@ -2055,8 +2055,8 @@ export default function AgentTraceGate({
               aria-hidden="true"
             />
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[34px]">
-            {isLoaded ? `${liveMeta.replanCount}x` : "—"}
+          <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-[#F8FAFC] 2xl:text-3xl">
+            {isLoaded ? `${liveMeta.replanCount}x` : "-"}
           </p>
           <p className="mt-2 text-[11px] text-[#94A3B8]">
             {!isLoaded ? (
@@ -2090,10 +2090,10 @@ export default function AgentTraceGate({
               </span>
             )}
           </div>
-          <p className="mt-3 whitespace-nowrap text-[22px] font-bold leading-tight tracking-tight tabular-nums text-[#F8FAFC] @3xs:text-[26px] @xs:text-[30px]">
-            {isLoaded ? formatRupiah(projectedTotal) : "—"}
+          <p className="mt-3 whitespace-nowrap text-xl font-bold leading-tight tracking-tight tabular-nums text-[#F8FAFC] xl:text-2xl 2xl:text-[28px]">
+            {isLoaded ? formatRupiah(projectedTotal) : "-"}
           </p>
-          <p className="mt-2 text-[11px] text-[#CBD5E1]">
+          <p className="mt-2 text-[11px] text-[#93C5FD]">
             {isLoaded
               ? `${approvedShortlist.length} slot bebas bentrok · ${includeCoupon ? "kupon aktif" : "tanpa kupon"}`
               : "Menunggu konfirmasi shortlist"}
@@ -2118,7 +2118,7 @@ export default function AgentTraceGate({
             )}
           </div>
           <p
-            className={`mt-3 text-2xl font-bold tracking-tight sm:text-[28px] ${
+            className={`mt-3 text-2xl font-bold tracking-tight 2xl:text-3xl ${
               !isLoaded
                 ? "text-[#F8FAFC]"
                 : isConflictResolved
@@ -2127,7 +2127,7 @@ export default function AgentTraceGate({
             }`}
           >
             {!isLoaded
-              ? "—"
+              ? "-"
               : gateStatus === "approved"
                 ? "Terkunci"
                 : isConflictResolved
@@ -2174,7 +2174,7 @@ export default function AgentTraceGate({
             <button
               type="button"
               onClick={handleOpenPreview}
-              className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2.5 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2.5 text-xs font-semibold text-[#090A0F] transition hover:bg-[#D4F982] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Play className="h-3.5 w-3.5" />
               <span>Pratinjau Demo Agen</span>
@@ -2367,10 +2367,10 @@ export default function AgentTraceGate({
           </div>
 
           {/* Bottom 2-Column Workspace: 02B Trace Log + 02C HITL Gate Controls */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
             {/* LEFT — 02B Jejak Eksekusi Agen */}
-            <div className="sponsy-card flex flex-col gap-3 rounded-2xl p-4 sm:p-5 lg:col-span-5">
-              <div className="flex items-center justify-between gap-2 border-b border-[#1E2230] pb-3">
+            <div className="sponsy-card flex h-full flex-col gap-3 rounded-2xl p-4 sm:p-5 lg:col-span-5">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#1E2230] pb-3">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
                   <span className="font-mono text-xs font-bold text-[#3B82F6]">
                     02B
@@ -2382,7 +2382,8 @@ export default function AgentTraceGate({
                 </span>
               </div>
 
-              <div className="flex max-h-[430px] flex-col gap-2.5 overflow-y-auto pr-1">
+              <div className="relative min-h-[300px] flex-1">
+                <div className="flex max-h-[430px] flex-col gap-2.5 overflow-y-auto pr-1 lg:absolute lg:inset-0 lg:max-h-none">
                 {trace.length === 0 ? (
                   <p className="py-10 text-center text-xs text-[#94A3B8]">
                     Menjalankan simulasi langkah awal...
@@ -2422,6 +2423,7 @@ export default function AgentTraceGate({
                     </div>
                   ))
                 )}
+                </div>
               </div>
             </div>
 
@@ -2558,7 +2560,7 @@ export default function AgentTraceGate({
                                 }}
                                 className={`flex flex-col items-start rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-75 ${
                                   chosen
-                                    ? "border-[#C3F55B] bg-[#C3F55B]/[0.09] shadow-[0_0_20px_-12px_rgba(195,245,91,0.8)]"
+                                    ? "border-[#C3F55B] bg-[#C3F55B]/[0.09]"
                                     : "border-[#272D40] bg-[#0B0D13] hover:border-[#FB7185]/60"
                                 }`}
                               >
@@ -2802,7 +2804,7 @@ export default function AgentTraceGate({
                     <button
                       type="button"
                       onClick={onNextStep}
-                      className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#C3F55B] px-5 py-2 text-xs font-semibold text-[#090A0F] transition hover:bg-[#D4F982]"
                     >
                       <span>Lanjut ke 03/ Merek & Lokasi</span>
                       <ArrowUpRight className="h-4 w-4" strokeWidth={2.5} />

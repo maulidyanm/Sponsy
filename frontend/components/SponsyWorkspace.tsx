@@ -54,7 +54,7 @@ const DEMO_EVENT_TARGET_FUND = 25_000_000;
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 ).replace(/\/$/, "");
-const ICON_LOGO_SRC = "logosponsy1_nobg.png";
+const ICON_LOGO_SRC = "/logosponsy1_nobg.png";
 
 function formatRupiah(amount: number): string {
   return new Intl.NumberFormat("id-ID", {
@@ -666,7 +666,7 @@ export default function SponsyWorkspace() {
       <img
         src="/logosponsy2_nobg.png"
         alt="Sponsy"
-        className="pointer-events-none h-9 w-auto shrink-0 origin-left scale-250 object-contain"
+        className="pointer-events-none h-9 w-auto max-w-none shrink-0 origin-left scale-[2.2] object-contain"
       />
     </button>
   );
@@ -735,15 +735,15 @@ export default function SponsyWorkspace() {
       {/* Right Workspace Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Top Bar 64px */}
-        <header className="sticky top-0 z-50 border-b border-[#1E2230] bg-[#090A0F]/85 backdrop-blur-md">
+        <header className="sticky top-0 z-50 border-b border-[#1E2230] bg-[#090A0F]">
           <div className="mx-auto flex h-16 max-w-[1440px] flex-nowrap items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
             {/* Left: compact di mobile agar pill lega; sm:flex-1 agar pill tetap di tengah pada tablet/desktop */}
-            <div className="flex shrink-0 items-center gap-2 sm:flex-1 sm:gap-2.5">
+            <div className="flex shrink-0 items-center gap-2 sm:flex-1">
               <button
                 type="button"
                 onClick={() => setIsMobileSidebarOpen(true)}
                 aria-label="Buka riwayat acara"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#1E2230] bg-[#101218] text-[#CBD5E1] transition hover:border-[#334155] hover:text-[#F8FAFC] lg:hidden"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#1E2230] bg-[#101218] text-[#CBD5E1] transition hover:border-[#334155] hover:text-[#F8FAFC] lg:hidden"
               >
                 <PanelLeftOpen className="h-4 w-4" />
               </button>
@@ -751,8 +751,8 @@ export default function SponsyWorkspace() {
               <button
                 type="button"
                 onClick={() => navigateToStep("audiens")}
-                aria-label="Sponsy — kembali ke 01/ Audiens & Valuasi"
-                className="flex shrink-0 items-center transition hover:opacity-90 lg:hidden"
+                aria-label="Sponsy: kembali ke 01/ Audiens & Valuasi"
+                className="flex h-11 w-11 shrink-0 items-center justify-center transition hover:opacity-90 lg:hidden"
               >
                 <img
                   src={ICON_LOGO_SRC}
@@ -763,7 +763,7 @@ export default function SponsyWorkspace() {
             </div>
 
             {/* Center Active Event Pill */}
-            <div className="flex min-w-0 flex-1 items-center justify-center gap-2 sm:flex-none sm:max-w-[55%]">
+            <div className="flex min-w-0 flex-auto items-center justify-center gap-2">
               {loadingHistoryEventId ? (
                 <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#3B82F6]/40 bg-[#101218] px-2.5 py-1 text-[11px] text-[#93C5FD] sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
                   <Loader2 className="h-3 w-3 shrink-0 animate-spin sm:h-3.5 sm:w-3.5" />
@@ -778,7 +778,7 @@ export default function SponsyWorkspace() {
                   <span className="truncate font-medium">
                     {activeSummary.event.title}
                   </span>
-                  <span className="hidden text-[#475569] sm:inline">·</span>
+                  <span className="hidden text-[#94A3B8] sm:inline">·</span>
                   <span className="hidden shrink-0 font-mono text-[11px] font-medium tabular-nums text-[#C3F55B] sm:inline">
                     {formatRupiah(activeSummary.event.target_fund)}
                   </span>
@@ -792,7 +792,7 @@ export default function SponsyWorkspace() {
                   <span className="truncate font-medium">
                     {DEMO_EVENT_TITLE}
                   </span>
-                  <span className="hidden text-[#475569] sm:inline">·</span>
+                  <span className="hidden text-[#94A3B8] sm:inline">·</span>
                   <span className="hidden shrink-0 font-mono text-[11px] font-medium tabular-nums text-[#C3F55B] sm:inline">
                     {formatRupiah(DEMO_EVENT_TARGET_FUND)}
                   </span>
@@ -811,13 +811,13 @@ export default function SponsyWorkspace() {
               )}
 
               {activeRunId && (
-                <span className="hidden rounded-full border border-[#1E2230] bg-[#101218] px-3 py-1 font-mono text-[11px] text-[#94A3B8] lg:inline-flex">
-                  run:{" "}
-                  <span className="ml-1 text-[#E2E8F0]">
-                    {activeRunId.slice(0, 12)}
-                  </span>
+              <span className="hidden shrink-0 items-center whitespace-nowrap rounded-full border border-[#1E2230] bg-[#101218] px-3 py-1 font-mono text-[11px] text-[#94A3B8] lg:inline-flex">
+                run:{" "}
+                <span className="ml-1 text-[#E2E8F0]">
+                  {activeRunId.slice(0, 12)}
                 </span>
-              )}
+              </span>
+            )}
             </div>
 
             {/* Right Controls */}
@@ -827,7 +827,7 @@ export default function SponsyWorkspace() {
                 onClick={handleNextStep}
                 title={`Lanjut ke ${nextStep.code} ${nextStep.label}`}
                 aria-label={`Lanjut ke ${nextStep.code} ${nextStep.label}`}
-                className="sponsy-glow-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#C3F55B] text-[#090A0F] transition hover:scale-105 hover:bg-[#D4F982]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#C3F55B] text-[#090A0F] transition hover:bg-[#D4F982] sm:h-8 sm:w-8"
               >
                 <ArrowUpRight className="h-4 w-4" strokeWidth={2.25} />
               </button>
@@ -857,7 +857,7 @@ export default function SponsyWorkspace() {
                   >
                     <span
                       className={`font-mono text-xs font-semibold ${
-                        isActive ? "text-[#C3F55B]" : "text-[#64748B]"
+                        isActive ? "text-[#C3F55B]" : "text-[#94A3B8]"
                       }`}
                     >
                       {step.code}
@@ -872,7 +872,7 @@ export default function SponsyWorkspace() {
                     {isActive && (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-[#C3F55B] shadow-[0_0_10px_rgba(195,245,91,0.8)]"
+                        className="absolute inset-x-2 bottom-0 h-[2px] bg-[#C3F55B]"
                       />
                     )}
                   </button>
@@ -971,7 +971,7 @@ export default function SponsyWorkspace() {
               <strong className="font-semibold text-[#E2E8F0]">Sponsy AI</strong>{" "}
               · Workspace Modular Tim
             </span>
-            <span className="font-mono text-[11px] text-[#94A3B8]">
+            <span className="text-[11px] text-[#94A3B8]">
               Data audiens diproses anonim (tanpa PII &amp; gender)
             </span>
           </div>

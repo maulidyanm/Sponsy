@@ -21,7 +21,7 @@ import {
   Percent,
   Plus,
   ShieldCheck,
-  Sparkles,
+  Tag,
   Utensils,
   X,
 } from "lucide-react";
@@ -409,7 +409,7 @@ function AgeDonutChart({
   }, [circumference, distribution]);
 
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center lg:flex-col xl:flex-row">
+    <div className="flex flex-col items-center gap-3 2xl:flex-row 2xl:items-center 2xl:gap-4">
       <div className="relative h-28 w-28 shrink-0">
         <svg
           viewBox="0 0 120 120"
@@ -454,7 +454,7 @@ function AgeDonutChart({
       <ul className="w-full space-y-2 text-xs">
         {segments.map((seg) => (
           <li key={seg.label} className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2 text-[#CBD5E1]">
+            <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[#CBD5E1]">
               <span
                 className="h-2 w-2 shrink-0 rounded-full"
                 style={{ backgroundColor: seg.color }}
@@ -944,12 +944,12 @@ export default function AudienceCard({
             <span className="text-xs font-medium text-[#94A3B8]">
               Profil Audiens Anonim
             </span>
-            <ShieldCheck className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
+            <ShieldCheck className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[34px]">
+          <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-[#F8FAFC] 2xl:text-3xl">
             {summaryData
               ? formatNumber(summaryData.audience_summary.total_attendees)
-              : "—"}
+              : "-"}
           </p>
           <p className="mt-2 text-[11px] text-[#94A3B8]">
             {summaryData
@@ -958,7 +958,7 @@ export default function AudienceCard({
                 : hasActualAudience
                   ? "data aktual · tanpa PII & gender"
                   : `proyeksi kapasitas (${formatNumber(summaryData.sponsorship_tiers.total_attendees_used)})`
-              : "muat demo atau buat acara baru"}
+              : "Muat demo atau buat acara baru"}
           </p>
         </div>
 
@@ -969,7 +969,7 @@ export default function AudienceCard({
               Estimasi Pendanaan
             </span>
             {summaryData && (
-              <span className="rounded-full bg-[#C3F55B] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#090A0F]">
+              <span className="shrink-0 whitespace-nowrap rounded-md bg-[#C3F55B] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#090A0F]">
                 {formatPercent(
                   summaryData.sponsorship_tiers.target_coverage_pct,
                 )}{" "}
@@ -977,12 +977,12 @@ export default function AudienceCard({
               </span>
             )}
           </div>
-          <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[30px]">
+          <p className="mt-3 whitespace-nowrap text-xl font-bold tracking-tight tabular-nums text-[#F8FAFC] xl:text-2xl 2xl:text-[28px]">
             {summaryData
               ? formatRupiah(
                   summaryData.sponsorship_tiers.estimated_total_funding,
                 )
-              : "—"}
+              : "-"}
           </p>
           <p className="mt-2 text-[11px] text-[#93C5FD]">
             {summaryData
@@ -995,15 +995,15 @@ export default function AudienceCard({
         <div className="sponsy-card flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[#94A3B8]">Avg CPM</span>
-            <BarChart3 className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
+            <BarChart3 className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[32px]">
+          <p className="mt-3 whitespace-nowrap text-xl font-bold tracking-tight tabular-nums text-[#F8FAFC] xl:text-2xl 2xl:text-[28px]">
             {summaryData
               ? formatRupiah(summaryData.sponsorship_tiers.applied_pricing.avg_cpm)
-              : "—"}
+              : "-"}
           </p>
-          <p className="mt-2 font-mono text-[11px] text-[#94A3B8]">
-            {pricingSource ?? "menunggu kategori acara"}
+          <p className="mt-2 text-[11px] text-[#94A3B8]">
+            {pricingSource ?? "Menunggu kategori acara"}
           </p>
         </div>
 
@@ -1011,12 +1011,12 @@ export default function AudienceCard({
         <div className="sponsy-card flex flex-col justify-between rounded-2xl p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[#94A3B8]">Avg CPA</span>
-            <Percent className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
+            <Percent className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[32px]">
+          <p className="mt-3 whitespace-nowrap text-xl font-bold tracking-tight tabular-nums text-[#F8FAFC] xl:text-2xl 2xl:text-[28px]">
             {summaryData
               ? formatRupiah(summaryData.sponsorship_tiers.applied_pricing.avg_cpa)
-              : "—"}
+              : "-"}
           </p>
           <p className="mt-2 text-[11px] text-[#94A3B8]">
             {dominantAgeEntry
@@ -1040,7 +1040,7 @@ export default function AudienceCard({
               </span>
               <span>Parameter Misi Acara</span>
             </h2>
-            <span className="font-mono text-[11px] text-[#94A3B8]">
+            <span className="text-[11px] text-[#94A3B8]">
               ID: {activeEventShortId}
             </span>
           </div>
@@ -1060,7 +1060,7 @@ export default function AudienceCard({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: Festival Musik, Seminar, atau Pameran"
-              className="w-full rounded-xl border border-[#1E2230] bg-[#0B0D13] px-3.5 py-2.5 text-sm font-medium text-[#F8FAFC] outline-none transition placeholder:text-[#475569] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/25"
+              className="w-full rounded-xl border border-[#1E2230] bg-[#0B0D13] px-3.5 py-2.5 text-sm font-medium text-[#F8FAFC] outline-none transition placeholder:text-[#94A3B8] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/25"
             />
           </div>
 
@@ -1075,7 +1075,7 @@ export default function AudienceCard({
               </label>
               <div className="relative">
                 <MapPin
-                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#94A3B8]"
                   aria-hidden="true"
                 />
                 <input
@@ -1085,7 +1085,7 @@ export default function AudienceCard({
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="Contoh: Semarang"
-                  className="w-full rounded-xl border border-[#1E2230] bg-[#0B0D13] py-2.5 pl-8 pr-3 text-xs font-medium text-[#F8FAFC] outline-none transition placeholder:text-[#475569] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/25"
+                  className="w-full rounded-xl border border-[#1E2230] bg-[#0B0D13] py-2.5 pl-8 pr-3 text-xs font-medium text-[#F8FAFC] outline-none transition placeholder:text-[#94A3B8] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/25"
                 />
               </div>
             </div>
@@ -1106,7 +1106,7 @@ export default function AudienceCard({
                 value={targetFund}
                 onChange={(e) => setTargetFund(e.target.value)}
                 placeholder="Contoh: 25000000"
-                className="w-full rounded-xl border border-[#1E2230] bg-[#0B0D13] px-3 py-2.5 font-mono text-xs font-medium tabular-nums text-[#F8FAFC] outline-none transition placeholder:text-[#475569] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/25"
+                className="w-full rounded-xl border border-[#1E2230] bg-[#0B0D13] px-3 py-2.5 font-mono text-xs font-medium tabular-nums text-[#F8FAFC] outline-none transition placeholder:text-[#94A3B8] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#2563EB]/25"
               />
             </div>
           </div>
@@ -1144,7 +1144,7 @@ export default function AudienceCard({
                   value={venueName}
                   onChange={(e) => setVenueName(e.target.value)}
                   placeholder="Contoh: Gedung Serbaguna / Area Kampus"
-                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none placeholder:text-[#475569] focus:border-[#3B82F6]"
+                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none placeholder:text-[#94A3B8] focus:border-[#3B82F6]"
                 />
               </div>
 
@@ -1178,10 +1178,10 @@ export default function AudienceCard({
                   onSelectSearchResult={handleSelectSearchPlace}
                 />
 
-                <p className="text-[10px] text-[#64748B]">
+                <p className="text-[10px] text-[#94A3B8]">
                   {mapLat !== null && mapLng !== null
                     ? "Klik di peta atau geser pin untuk menyesuaikan koordinat."
-                    : "Belum ada titik dipilih — cari lokasi atau klik langsung di peta."}
+                    : "Belum ada titik dipilih: cari lokasi atau klik langsung di peta."}
                 </p>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -1201,7 +1201,7 @@ export default function AudienceCard({
                       value={venueLat}
                       onChange={(e) => setVenueLat(e.target.value)}
                       placeholder="Otomatis dari peta"
-                      className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#F8FAFC] outline-none placeholder:text-[#475569] focus:border-[#3B82F6]"
+                      className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#F8FAFC] outline-none placeholder:text-[#94A3B8] focus:border-[#3B82F6]"
                     />
                   </div>
                   <div>
@@ -1220,7 +1220,7 @@ export default function AudienceCard({
                       value={venueLng}
                       onChange={(e) => setVenueLng(e.target.value)}
                       placeholder="Otomatis dari peta"
-                      className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#F8FAFC] outline-none placeholder:text-[#475569] focus:border-[#3B82F6]"
+                      className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#F8FAFC] outline-none placeholder:text-[#94A3B8] focus:border-[#3B82F6]"
                     />
                   </div>
                 </div>
@@ -1239,7 +1239,7 @@ export default function AudienceCard({
                   value={eventType}
                   onChange={(e) => setEventType(e.target.value)}
                   placeholder="Contoh: Seminar, Festival, Pameran"
-                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none placeholder:text-[#475569] focus:border-[#3B82F6]"
+                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 text-xs text-[#F8FAFC] outline-none placeholder:text-[#94A3B8] focus:border-[#3B82F6]"
                 />
               </div>
 
@@ -1274,7 +1274,7 @@ export default function AudienceCard({
                   value={capacity}
                   onChange={(e) => setCapacity(e.target.value)}
                   placeholder="Contoh: 500"
-                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 font-mono text-xs tabular-nums text-[#F8FAFC] outline-none placeholder:text-[#475569] focus:border-[#3B82F6]"
+                  className="w-full rounded-lg border border-[#1E2230] bg-[#101218] px-3 py-2 font-mono text-xs tabular-nums text-[#F8FAFC] outline-none placeholder:text-[#94A3B8] focus:border-[#3B82F6]"
                 />
               </div>
             </div>
@@ -1294,16 +1294,16 @@ export default function AudienceCard({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => toggleCategory(category)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                       selected
-                        ? "border-[#3B82F6]/60 bg-[#2563EB]/20 text-[#BFDBFE] shadow-[0_0_14px_-6px_rgba(59,130,246,0.9)]"
-                        : "border-[#272D40] bg-[#0B0D13] text-[#CBD5E1] hover:border-[#475569]"
+                        ? "border-[#2563EB] bg-[#2563EB]/15 text-[#F8FAFC]"
+                        : "border-[#1E2230] bg-[#0B0D13] text-[#CBD5E1] hover:border-[#334155]"
                     }`}
                   >
                     {category === "F&B" ? (
                       <Utensils className="h-3 w-3" aria-hidden="true" />
                     ) : category === "Gaya Hidup" ? (
-                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                      <Tag className="h-3 w-3" aria-hidden="true" />
                     ) : null}
                     <span>{category}</span>
                     {showAllCategories && selected && (
@@ -1432,12 +1432,9 @@ export default function AudienceCard({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="sponsy-glow-btn inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C3F55B] px-3.5 py-2.5 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982] disabled:cursor-not-allowed disabled:opacity-55"
+              className="inline-flex flex-1 items-center justify-center rounded-lg bg-[#C3F55B] px-3.5 py-2.5 text-xs font-semibold text-[#090A0F] transition hover:bg-[#D4F982] disabled:cursor-not-allowed disabled:opacity-55"
             >
-              <span>
-                {isSubmitting ? "Menyimpan..." : "Simpan & Hitung"}
-              </span>
-              <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.5} />
+              {isSubmitting ? "Menyimpan..." : "Simpan & Hitung"}
             </button>
           </div>
         </form>
@@ -1446,8 +1443,8 @@ export default function AudienceCard({
         <div className="flex flex-col gap-4 lg:col-span-7 xl:col-span-8">
           {!summaryData ? (
             <div className="sponsy-card flex flex-1 flex-col items-center justify-center rounded-2xl border-dashed border-[#272D40] p-8 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2563EB]/15 text-[#60A5FA] ring-1 ring-[#3B82F6]/30">
-                <Sparkles className="h-5 w-5" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#1E2230] bg-[#151822] text-[#94A3B8]">
+                <BarChart3 className="h-5 w-5" aria-hidden="true" />
               </div>
               <h3 className="mt-4 text-base font-semibold text-[#F8FAFC]">
                 Siap Menganalisis Audiens &amp; Valuasi Tier
@@ -1462,10 +1459,9 @@ export default function AudienceCard({
               <button
                 type="button"
                 onClick={handleOpenPreview}
-                className="sponsy-glow-btn mt-5 inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2.5 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
+                className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#C3F55B] px-5 py-2.5 text-xs font-semibold text-[#090A0F] transition hover:bg-[#D4F982]"
               >
-                <span>Muat Pratinjau 1.500 Audiens</span>
-                <ArrowUpRight className="h-4 w-4" strokeWidth={2.25} />
+                Muat Pratinjau 1.500 Audiens
               </button>
             </div>
           ) : (
@@ -1495,7 +1491,7 @@ export default function AudienceCard({
                           ? "Data Aktual Anonim"
                           : "Proyeksi Kapasitas"}
                     </span>
-                    <span className="font-mono text-[11px] text-[#94A3B8]">
+                    <span className="text-[11px] tabular-nums text-[#94A3B8]">
                       n = {formatNumber(summaryData.audience_summary.total_attendees)} responden
                     </span>
                   </div>
@@ -1504,7 +1500,7 @@ export default function AudienceCard({
                 {/* 3 Sub-Panels: Distribusi Usia | Top Kota | Minat Dominan */}
                 <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-3">
                   {/* Usia Donut */}
-                  <div>
+                  <div className="min-w-0">
                     <p className="mb-3 text-[11px] font-medium text-[#94A3B8]">
                       Distribusi Usia
                     </p>
@@ -1596,7 +1592,7 @@ export default function AudienceCard({
                 {/* Strip Persona Dominan + Daya Beli (Spending Tier) */}
                 <div className="mt-5 flex flex-col gap-3 border-t border-[#1E2230] pt-4 xl:flex-row xl:items-center xl:justify-between">
                   <p className="text-xs text-[#CBD5E1]">
-                    <span className="mr-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#60A5FA]">
+                    <span className="mr-2 text-[11px] font-semibold text-[#60A5FA]">
                       Persona
                     </span>
                     {summaryData.audience_summary.dominant_persona}
@@ -1641,7 +1637,7 @@ export default function AudienceCard({
                       (termasuk opsi kode aktivasi &amp; konversi CPA)
                     </span>
                   </p>
-                  <p className="font-mono text-[11px] text-[#94A3B8]">
+                  <p className="text-[11px] text-[#94A3B8]">
                     Kategori:{" "}
                     <span className="text-[#CBD5E1]">
                       {summaryData.sponsorship_tiers.applied_pricing.categories.join(
@@ -1695,22 +1691,22 @@ export default function AudienceCard({
                           </p>
 
                           {/* Breakdown Ringkas Valuasi */}
-                          <div className="mt-3 space-y-1 rounded-xl border border-[#1E2230]/80 bg-[#0B0D13]/70 px-3 py-2 text-[11px]">
-                            <div className="flex justify-between gap-2 text-[#94A3B8]">
-                              <span>Awareness</span>
-                              <span className="font-mono tabular-nums text-[#CBD5E1]">
+                          <div className="mt-3 space-y-1 rounded-xl border border-[#1E2230]/80 bg-[#0B0D13]/70 px-2.5 py-2 text-[11px]">
+                            <div className="flex items-center justify-between gap-2 text-[#94A3B8]">
+                              <span className="min-w-0 truncate">Awareness</span>
+                              <span className="shrink-0 whitespace-nowrap font-mono text-[10px] tabular-nums text-[#CBD5E1] 2xl:text-[11px]">
                                 {formatRupiah(tier.awareness_value)}
                               </span>
                             </div>
-                            <div className="flex justify-between gap-2 text-[#94A3B8]">
-                              <span>Konversi (CPA)</span>
-                              <span className="font-mono tabular-nums text-[#CBD5E1]">
+                            <div className="flex items-center justify-between gap-2 text-[#94A3B8]">
+                              <span className="min-w-0 truncate">Konversi (CPA)</span>
+                              <span className="shrink-0 whitespace-nowrap font-mono text-[10px] tabular-nums text-[#CBD5E1] 2xl:text-[11px]">
                                 {formatRupiah(tier.conversion_value)}
                               </span>
                             </div>
-                            <div className="flex justify-between gap-2 text-[#94A3B8]">
-                              <span>Aset Fisik</span>
-                              <span className="font-mono tabular-nums text-[#CBD5E1]">
+                            <div className="flex items-center justify-between gap-2 text-[#94A3B8]">
+                              <span className="min-w-0 truncate">Aset Fisik</span>
+                              <span className="shrink-0 whitespace-nowrap font-mono text-[10px] tabular-nums text-[#CBD5E1] 2xl:text-[11px]">
                                 {formatRupiah(tier.asset_value)}
                               </span>
                             </div>
@@ -1731,7 +1727,7 @@ export default function AudienceCard({
                             onClick={onNextStep}
                             title="Lanjut ke 02/ Agen AI & Approval"
                             aria-label={`Lanjut ke Agen AI & Approval dari tier ${tier.tier_name}`}
-                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition hover:scale-105 ${
+                            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition hover:scale-105 sm:h-8 sm:w-8 ${
                               isPrimary
                                 ? "sponsy-glow-btn bg-[#C3F55B] text-[#090A0F] hover:bg-[#D4F982]"
                                 : "bg-[#F8FAFC] text-[#090A0F] hover:bg-[#E2E8F0]"
