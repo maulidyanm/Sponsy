@@ -67,7 +67,7 @@ export default function EventHistorySidebar({
       <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[#1E2230] px-3">
         {mobileMode || isExpanded ? (
           <>
-            <div className="flex min-w-0 items-center gap-2 pl-1">
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden pl-1">
               {brandLogo ?? (
                 <>
                   <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#2563EB]/20 text-[#C3F55B] ring-1 ring-[#3B82F6]/40">
@@ -86,7 +86,7 @@ export default function EventHistorySidebar({
                 mobileMode ? "Tutup riwayat" : "Ciutkan sidebar riwayat"
               }
               title={mobileMode ? "Tutup" : "Ciutkan sidebar"}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-[#94A3B8] transition hover:border-[#272D40] hover:bg-[#151822] hover:text-[#F8FAFC]"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-transparent text-[#94A3B8] transition hover:border-[#272D40] hover:bg-[#151822] hover:text-[#F8FAFC] sm:h-8 sm:w-8"
             >
               {mobileMode ? (
                 <X className="h-4 w-4" />
@@ -132,7 +132,7 @@ export default function EventHistorySidebar({
               onNewEvent();
               if (mobileMode) onCloseMobile();
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-full border border-[#272D40] bg-[#151822] px-3.5 py-2.5 text-xs font-semibold text-[#F8FAFC] transition hover:border-[#C3F55B]/55 hover:bg-[#1A1F2E] hover:text-[#C3F55B]"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#272D40] bg-[#151822] px-3.5 py-2.5 text-xs font-semibold text-[#F8FAFC] transition hover:border-[#C3F55B] hover:bg-[#1A1F2E] hover:text-[#C3F55B]"
           >
             <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Acara Baru</span>
@@ -185,7 +185,7 @@ export default function EventHistorySidebar({
                 <p className="text-[11px] font-medium text-[#CBD5E1]">
                   Belum ada riwayat acara
                 </p>
-                <p className="mt-1 text-[10px] leading-relaxed text-[#64748B]">
+                <p className="mt-1 text-[10px] leading-relaxed text-[#94A3B8]">
                   Acara yang disimpan di Tab 01/ akan otomatis muncul di sini
                   (tersimpan di browser ini).
                 </p>
@@ -194,7 +194,7 @@ export default function EventHistorySidebar({
               <div className="flex flex-col gap-4">
                 {groups.map((group) => (
                   <div key={group.label}>
-                    <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <p className="mb-1.5 px-2.5 text-[11px] font-medium text-[#94A3B8]">
                       {group.label}
                     </p>
                     <div className="flex flex-col gap-1">
@@ -233,7 +233,7 @@ export default function EventHistorySidebar({
                                 </span>
                                 <span className="text-[#334155]">·</span>
                                 <span
-                                  className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none ${getStatusBadgeClass(item.status)}`}
+                                  className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium leading-none ${getStatusBadgeClass(item.status)}`}
                                 >
                                   {item.status}
                                 </span>
@@ -245,7 +245,7 @@ export default function EventHistorySidebar({
                               onClick={() => onDeleteItem(item.eventId)}
                               aria-label={`Hapus ${item.title} dari riwayat lokal`}
                               title="Hapus dari riwayat browser (data Supabase tetap aman)"
-                              className="absolute right-1.5 flex h-6 w-6 items-center justify-center rounded-md text-[#64748B] opacity-75 transition hover:bg-[#FB7185]/15 hover:text-[#FDA4AF] focus:opacity-100 lg:opacity-0 lg:group-hover:opacity-100"
+                              className="absolute right-1 flex h-10 w-10 items-center justify-center rounded-md text-[#94A3B8] opacity-85 transition hover:bg-[#FB7185]/15 hover:text-[#FDA4AF] focus:opacity-100 lg:h-7 lg:w-7 lg:opacity-0 lg:group-hover:opacity-100"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -264,7 +264,7 @@ export default function EventHistorySidebar({
       {/* Footer Info Lokal */}
       {(mobileMode || isExpanded) && (
         <div className="shrink-0 border-t border-[#1E2230] px-3.5 py-2.5">
-          <p className="font-mono text-[10px] leading-snug text-[#64748B]">
+          <p className="text-[11px] leading-snug text-[#94A3B8]">
             Riwayat disimpan lokal di profil browser ini. Hapus di sini tidak
             menghapus data Supabase.
           </p>

@@ -1090,8 +1090,8 @@ export default function BrandCompare({
             </span>
             <Layers className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[34px]">
-            {matchData ? totalCandidates : "—"}
+          <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-[#F8FAFC] 2xl:text-3xl">
+            {matchData ? totalCandidates : "-"}
           </p>
           <p className="mt-2 text-[11px] text-[#94A3B8]">
             {matchData
@@ -1109,7 +1109,7 @@ export default function BrandCompare({
             </span>
             <Compass className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-[#F8FAFC] sm:text-[34px]">
+          <p className="mt-3 text-2xl font-bold tracking-tight tabular-nums text-[#F8FAFC] 2xl:text-3xl">
             {matchData ? (
               <>
                 {formatScore(avgFitScore)}
@@ -1118,7 +1118,7 @@ export default function BrandCompare({
                 </span>
               </>
             ) : (
-              "—"
+              "-"
             )}
           </p>
           <p className="mt-2 text-[11px] text-[#94A3B8]">
@@ -1137,10 +1137,10 @@ export default function BrandCompare({
               </span>
             )}
           </div>
-          <p className="mt-3 whitespace-nowrap text-[20px] font-bold leading-tight tracking-tight tabular-nums text-[#F8FAFC] @3xs:text-[24px] @xs:text-[30px]">
-            {matchData ? formatRupiah(totalMaxBudget) : "—"}
+          <p className="mt-3 whitespace-nowrap text-xl font-bold leading-tight tracking-tight tabular-nums text-[#F8FAFC] xl:text-2xl 2xl:text-[28px]">
+            {matchData ? formatRupiah(totalMaxBudget) : "-"}
           </p>
-          <p className="mt-2 text-[11px] text-[#CBD5E1]">
+          <p className="mt-2 text-[11px] text-[#93C5FD]">
             {matchData
               ? `Akumulasi plafon ${totalCandidates} merek terverifikasi`
               : "Dari plafon anggaran kandidat"}
@@ -1158,11 +1158,11 @@ export default function BrandCompare({
             />
           </div>
           <p
-            className={`mt-3 text-3xl font-bold tracking-tight tabular-nums sm:text-[34px] ${
+            className={`mt-3 text-2xl font-bold tracking-tight tabular-nums 2xl:text-3xl ${
               conflictGroupCount > 0 ? "text-[#FB7185]" : "text-[#F8FAFC]"
             }`}
           >
-            {matchData ? conflictGroupCount : "—"}
+            {matchData ? conflictGroupCount : "-"}
           </p>
           <p className="mt-2 text-[11px] text-[#94A3B8]">
             {primaryConflict ? (
@@ -1202,7 +1202,7 @@ export default function BrandCompare({
             <button
               type="button"
               onClick={handleOpenPreview}
-              className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2.5 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2.5 text-xs font-semibold text-[#090A0F] transition hover:bg-[#D4F982]"
             >
               <span>Pratinjau Demo & Live Map</span>
               <ArrowUpRight className="h-4 w-4" strokeWidth={2.25} />
@@ -1412,7 +1412,7 @@ export default function BrandCompare({
                 />
 
                 {/* Floating Radius Toggle Pill (Top-Right) */}
-                <div className="absolute right-3 top-3 z-[400] flex items-center rounded-full border border-[#272D40] bg-[#090A0F]/90 p-1 backdrop-blur-md">
+                <div className="absolute right-3 top-3 z-[400] flex items-center rounded-full border border-[#272D40] bg-[#090A0F] p-1">
                   <button
                     type="button"
                     aria-pressed={activeRadiusMeters === 5000}
@@ -1440,7 +1440,7 @@ export default function BrandCompare({
                 </div>
 
                 {/* Floating Legend Strip (Bottom-Left) */}
-                <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-3 rounded-full border border-[#272D40] bg-[#090A0F]/90 px-3.5 py-1.5 text-[10px] font-medium text-[#CBD5E1] backdrop-blur-md">
+                <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-3 rounded-full border border-[#272D40] bg-[#090A0F] px-3.5 py-1.5 text-[10px] font-medium text-[#CBD5E1]">
                   <span className="flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-full border-2 border-[#2563EB] bg-[#F8FAFC]" />
                     Venue
@@ -1530,7 +1530,7 @@ export default function BrandCompare({
                         onClick={() => setFocusedBrandId(brand.id)}
                         className={`cursor-pointer rounded-xl border p-3.5 transition ${
                           isFocused
-                            ? "border-[#3B82F6]/70 bg-[#151A28] shadow-[0_0_20px_-10px_rgba(59,130,246,0.9)]"
+                            ? "border-[#3B82F6]/70 bg-[#151A28]"
                             : isSelected
                               ? "border-[#2A334A] bg-[#131620] hover:border-[#3B82F6]/50"
                               : "border-[#1E2230] bg-[#0B0D13] hover:border-[#2E3548]"
@@ -1610,7 +1610,7 @@ export default function BrandCompare({
                               }
                               className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
                                 isSelected && isFocused
-                                  ? "sponsy-glow-btn bg-[#C3F55B] text-[#090A0F] hover:bg-[#D4F982]"
+                                  ? "bg-[#C3F55B] text-[#090A0F] hover:bg-[#D4F982]"
                                   : isSelected
                                     ? "bg-[#F8FAFC] text-[#090A0F] hover:bg-[#E2E8F0]"
                                     : "border border-[#272D40] bg-[#151822] text-[#CBD5E1] hover:border-[#60A5FA] hover:text-[#F8FAFC]"
@@ -1977,7 +1977,7 @@ export default function BrandCompare({
                 <button
                   type="button"
                   onClick={onNextStep}
-                  className="sponsy-glow-btn inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-4 py-2 text-xs font-bold text-[#090A0F] transition hover:bg-[#D4F982]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-4 py-2 text-xs font-semibold text-[#090A0F] transition hover:bg-[#D4F982]"
                 >
                   <TrendingUp className="h-3.5 w-3.5" />
                   <span>Lanjut ke 04/ Proposal & Inbox</span>
