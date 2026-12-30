@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Sponsy AI — Workspace Perencanaan & Valuasi Sponsorship",
+  title: "Sponsy AI - Workspace Perencanaan & Valuasi Sponsorship",
   description:
     "Platform perencanaan, valuasi deterministik, pencocokan merek berbasis lokasi, dan orkestrasi proposal sponsorship berbasis AI.",
 };

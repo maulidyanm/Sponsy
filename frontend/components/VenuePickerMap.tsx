@@ -341,7 +341,7 @@ export default function VenuePickerMap({
       <div className="flex items-center gap-1.5">
         <div className="relative min-w-0 flex-1">
           <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#94A3B8]"
             aria-hidden="true"
           />
           <input
@@ -354,14 +354,14 @@ export default function VenuePickerMap({
             onKeyDown={handleSearchKeyDown}
             placeholder="Cari nama gedung, kampus, atau area"
             aria-label="Cari lokasi venue di peta"
-            className="w-full rounded-lg border border-[#1E2230] bg-[#101218] py-1.5 pl-8 pr-7 text-[11px] text-[#F8FAFC] outline-none transition placeholder:text-[#475569] focus:border-[#3B82F6]"
+            className="w-full rounded-lg border border-[#1E2230] bg-[#101218] py-1.5 pl-8 pr-7 text-[11px] text-[#F8FAFC] outline-none transition placeholder:text-[#94A3B8] focus:border-[#3B82F6]"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={handleClearSearch}
               aria-label="Hapus pencarian lokasi"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#64748B] transition hover:text-[#CBD5E1]"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94A3B8] transition hover:text-[#CBD5E1]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

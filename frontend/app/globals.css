@@ -23,18 +23,27 @@
 
   body {
     background-color: #090a0f;
-    background-image:
-      radial-gradient(
-        60rem 28rem at 50% -10%,
-        rgba(37, 99, 235, 0.14),
-        transparent 68%
-      ),
-      radial-gradient(
-        42rem 22rem at 92% 4%,
-        rgba(195, 245, 91, 0.05),
-        transparent 65%
-      );
-    background-repeat: no-repeat;
+  }
+
+  /* R-39: Cursor interaktif eksplisit */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
   }
 
   * {
@@ -50,17 +59,11 @@
 
 .sponsy-card-cobalt {
   background-color: #101218;
-  background-image: radial-gradient(
-    28rem 14rem at 80% 0%,
-    rgba(37, 99, 235, 0.18),
-    transparent 70%
-  );
-  border: 1px solid rgba(59, 130, 246, 0.48);
-  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.12), 0 12px 32px -18px rgba(37, 99, 235, 0.55);
+  border: 1px solid #2563eb;
 }
 
 .sponsy-glow-btn {
-  box-shadow: 0 0 24px -6px rgba(195, 245, 91, 0.55);
+  box-shadow: none;
 }
 
 /* Leaflet Dark Obsidian Overrides */
