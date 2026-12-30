@@ -183,12 +183,13 @@ const DEFAULT_FALLBACK_CANDIDATES: HitlCandidate[] = [
 ];
 
 function escapeHtml(text: string): string {
+  const amp = String.fromCharCode(38);
   return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+    .replaceAll("&", amp + "amp;")
+    .replaceAll("<", amp + "lt;")
+    .replaceAll(">", amp + "gt;")
+    .replaceAll('"', amp + "quot;")
+    .replaceAll("'", amp + "#39;");
 }
 
 function formatRupiah(amount: number): string {
@@ -622,7 +623,7 @@ function buildPrintableProposalHtml(
 
       ${
         isSandbox
-          ? `<div class="note">Catatan: Dokumen draf ini disiapkan melalui Sponsy Sandbox dengan data audiens anonim (tanpa PII &amp; gender).</div>`
+          ? `<div class="note">Catatan: Dokumen draf ini disiapkan melalui Sponsy Sandbox dengan data audiens anonim (tanpa PII & gender).</div>`
           : ""
       }
     </div>
@@ -1336,14 +1337,14 @@ export default function ProposalInbox({
             <Inbox className="h-5 w-5" />
           </div>
           <h2 className="mt-4 text-base font-semibold text-[#F8FAFC]">
-            Kotak Proposal &amp; Sandbox Inbox Siap Dibuka
+            Kotak Proposal & Sandbox Inbox Siap Dibuka
           </h2>
           <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-[#94A3B8]">
             Selesaikan persetujuan di Tab{" "}
             <span className="font-mono text-[#60A5FA]">02/ Agen AI</span> untuk
             membawa shortlist pilihanmu ke sini, atau klik{" "}
             <strong className="text-[#F8FAFC]">
-              Pratinjau Demo Proposal &amp; Inbox
+              Pratinjau Demo Proposal & Inbox
             </strong>{" "}
             untuk mencoba edit pitch, pratinjau{" "}
             <code className="font-mono">PDF / .md</code>, dan simulasi balasan
@@ -1354,7 +1355,7 @@ export default function ProposalInbox({
             onClick={handleOpenPreview}
             className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-5 py-2.5 text-xs font-semibold text-[#090A0F] transition hover:bg-[#D4F982]"
           >
-            <span>Pratinjau Demo Proposal &amp; Inbox</span>
+            <span>Pratinjau Demo Proposal & Inbox</span>
             <ArrowUpRight className="h-4 w-4" strokeWidth={2.25} />
           </button>
         </div>
@@ -1416,7 +1417,7 @@ export default function ProposalInbox({
                   <span className="font-mono text-xs font-bold text-[#3B82F6]">
                     04A
                   </span>
-                  <span>Daftar Brand &amp; Outbox</span>
+                  <span>Daftar Brand & Outbox</span>
                 </h2>
                 <span className="font-mono text-[11px] text-[#94A3B8]">
                   {filteredThreads.length}/{threads.length}
@@ -1599,11 +1600,17 @@ export default function ProposalInbox({
                       disabled={isSending}
                       className="inline-flex items-center gap-1.5 rounded-full bg-[#C3F55B] px-4 py-2 text-xs font-semibold text-[#090A0F] transition hover:bg-[#D4F982] disabled:opacity-50"
                     >
-                      <Send className="h-3.5 w-3.5" />
+                      {isSending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Send className="h-3.5 w-3.5" />
+                      )}
                       <span>
-                        {activeThread.status === "draft"
-                          ? "Kirim ke Sandbox"
-                          : "Kirim Follow-up"}
+                        {isSending
+                          ? "Mengirim..."
+                          : activeThread.status === "draft"
+                            ? "Kirim ke Sandbox"
+                            : "Kirim Follow-up"}
                       </span>
                     </button>
                   </div>
