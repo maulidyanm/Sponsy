@@ -183,12 +183,13 @@ const DEFAULT_FALLBACK_CANDIDATES: HitlCandidate[] = [
 ];
 
 function escapeHtml(text: string): string {
+  const amp = String.fromCharCode(38);
   return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+    .replaceAll("&", amp + "amp;")
+    .replaceAll("<", amp + "lt;")
+    .replaceAll(">", amp + "gt;")
+    .replaceAll('"', amp + "quot;")
+    .replaceAll("'", amp + "#39;");
 }
 
 function formatRupiah(amount: number): string {
